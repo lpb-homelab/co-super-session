@@ -60,6 +60,8 @@ property pdFieldW : 165 -- width of each level folder and level 2 field (layoutL
 property pdRightX : 235 -- x of the level 2 column
 property level1List : {""} -- one item per level 1 field
 property level2List : {""} -- one item per level 2 field (second level)
+property level2Prefixes : {""} -- the Prefix field beside each level 2 field: the shot folder prefix of every row with that level 2 folder
+property pfxW : 56 -- width of those Prefix fields
 property level2On : false
 property cbLevel2 : missing value
 property rLevel2Field : ""
@@ -257,6 +259,7 @@ on saveSettings()
 	my writePref("level1", rLevel1Text) -- "" when the checkbox is off
 	my writePref("level1text", rLevel1Field)
 	my writePref("level2text", rLevel2Field)
+	my writePref("level2prefixes", my level2PrefixesText())
 	if level2On then
 		my writePref("level2", "1")
 	else
@@ -291,11 +294,22 @@ on saveSettings()
 	end repeat
 	-- the "all rows" fields as they were, not the last row of the table
 	-- kept even when empty; empty when the table's rows have different prefixes (E, L, C)
+	-- (rows that take their prefix from a level 2 Prefix field don't count)
 	set savePrefix to rAllPrefix
 	if (count of rGroups) > 1 then
+		set firstP to missing value
 		considering case
-			repeat with g in rGroups
-				if item 2 of g is not item 2 of item 1 of rGroups then set savePrefix to ""
+			repeat with k from 1 to count of rowNames
+				if k ≤ (count of rowLevelPaths) then
+					if my rowIsOwn(k) or my level2PrefixFor(item k of rowLevelPaths) is "" then
+						set px to my trim(item k of rowNames)
+						if firstP is missing value then
+							set firstP to px
+						else if px is not firstP then
+							set savePrefix to ""
+						end if
+					end if
+				end if
 			end repeat
 		end considering
 	end if
@@ -917,6 +931,13 @@ on refreshBody()
 	tbl's setEnabled:shotsOn
 	fAllCounts's setEnabled:shotsOn
 	fAllPrefix's setEnabled:shotsOn
+	if level2On then
+		set lvOn to ((cbLevel1's state()) as integer is 1)
+		repeat with k from 1 to count of level2List
+			set f to (level1Doc's viewWithTag:(400 + k))
+			if f is not missing value then f's setEnabled:(shotsOn and lvOn)
+		end repeat
+	end if
 	btnPaste's setEnabled:(shotsOn and (tbl's numberOfSelectedRows()) as integer > 0)
 	set anyList to false
 	repeat with L in rowLists
@@ -1350,7 +1371,100 @@ on loadLevelLists()
 	set level1List to my splitSaved(my readPref("level1text", my readPref("level1", "")))
 	set level2List to my splitSaved(my readPref("level2text", ""))
 	set level2On to (my readPref("level2", "0") is "1")
+	-- saved as a line per level 2 name, "name<tab>prefix", so they find their field again
+	set saved to {}
+	set oldTID to AppleScript's text item delimiters
+	repeat with ln in paragraphs of my readPref("level2prefixes", "")
+		set AppleScript's text item delimiters to tab
+		set parts to text items of (contents of ln)
+		if (count of parts) > 1 then set end of saved to {my trim(item 1 of parts), item 2 of parts}
+	end repeat
+	set AppleScript's text item delimiters to oldTID
+	set level2Prefixes to {}
+	repeat with x in level2List
+		set px to ""
+		repeat with sv in saved
+			if item 1 of sv is my trim(contents of x) then
+				set px to item 2 of sv
+				exit repeat
+			end if
+		end repeat
+		set end of level2Prefixes to px
+	end repeat
 end loadLevelLists
+
+-- the level 2 Prefix fields as a pref: a line per level 2 name (a field may hold several), "name<tab>prefix"
+on level2PrefixesText()
+	my padPrefixes()
+	set lines_ to {}
+	set oldTID to AppleScript's text item delimiters
+	repeat with k from 1 to count of level2List
+		set px to my trim(item k of level2Prefixes)
+		if px is not "" then
+			set AppleScript's text item delimiters to ","
+			set nms to text items of (item k of level2List)
+			repeat with nm in nms
+				set nm to my trim(contents of nm)
+				if nm is not "" then set end of lines_ to nm & tab & px
+			end repeat
+		end if
+	end repeat
+	set AppleScript's text item delimiters to linefeed
+	set t to lines_ as text
+	set AppleScript's text item delimiters to oldTID
+	return t
+end level2PrefixesText
+
+-- one Prefix per level 2 field, "" for new ones
+on padPrefixes()
+	repeat while (count of level2Prefixes) < (count of level2List)
+		set end of level2Prefixes to ""
+	end repeat
+	if (count of level2Prefixes) > (count of level2List) then set level2Prefixes to items 1 thru (count of level2List) of level2Prefixes
+end padPrefixes
+
+-- The Prefix typed beside a row's level 2 folder ("Studio/DAY1": the DAY1 field), or "".
+-- It applies to that level 2 folder in every level 1 folder.
+on level2PrefixFor(p)
+	if not level2On then return ""
+	set oldTID to AppleScript's text item delimiters
+	set AppleScript's text item delimiters to "/"
+	set parts to text items of p
+	set AppleScript's text item delimiters to oldTID
+	if (count of parts) < 2 then return ""
+	set nm to item -1 of parts
+	my padPrefixes()
+	repeat with k from 1 to count of level2List
+		set px to my trim(item k of level2Prefixes)
+		if px is not "" then
+			try
+				if nm is in my splitList(item k of level2List) then return px
+			end try
+		end if
+	end repeat
+	return ""
+end level2PrefixFor
+
+-- The prefix a row gets unless one is typed in the table: its level 2 Prefix,
+-- else Shot folder prefix (all rows), else SHOT
+on inheritedPrefix(p)
+	set px to my level2PrefixFor(p)
+	if px is not "" then return px
+	if fAllPrefix is not missing value then
+		set px to my trim((fAllPrefix's stringValue()) as text)
+	else
+		set px to my trim(defPrefix)
+	end if
+	if px is "" then set px to "SHOT"
+	return px
+end inheritedPrefix
+
+-- every row whose prefix wasn't typed in the table takes the prefix it inherits
+on followPrefixes()
+	repeat with k from 1 to count of rowNames
+		if k ≤ (count of rowLevelPaths) and not my rowIsOwn(k) then set item k of rowNames to my inheritedPrefix(item k of rowLevelPaths)
+	end repeat
+end followPrefixes
 
 -- rows in the folder area: level 1 fields on the left; on the right the Level 2
 -- checkbox with the level 2 fields below it
@@ -1410,6 +1524,7 @@ on rebuildLevelRows(focusTag)
 		set n to count of level2List
 		repeat with i from 1 to n
 			my addFolderRow(item i of level2List, pdRightX, docH - 27 - i * 30, 200 + i, i, n, isOn, "addLevel2:", "removeLevel2:", "e.g. DAY1, Look 1")
+			my addPrefixField(i, docH - 27 - i * 30, isOn)
 		end repeat
 	end if
 
@@ -1461,6 +1576,11 @@ on layoutLevelDoc()
 	if oldW is pdFieldW and oldX is pdRightX then return
 	repeat with sub in (level1Doc's subviews() as list)
 		set {{sx, sy}, {sw, sh}} to (contents of sub)'s frame()
+		set tg to ((contents of sub)'s tag()) as integer
+		if tg > 400 then
+			-- a level 2 Prefix field: stays at the end of its level 2 field
+			((contents of sub)'s setFrameOrigin:{pdRightX + pdFieldW - pfxW, sy})
+		else
 		if sx < oldX - 5 then
 			set {colOld, colNew} to {3, 3}
 		else
@@ -1470,10 +1590,29 @@ on layoutLevelDoc()
 		if off > oldW then set off to off - oldW + pdFieldW -- a + or − button after the field
 		((contents of sub)'s setFrameOrigin:{colNew + off, sy})
 		if ((contents of sub)'s isKindOfClass:(current application's NSTextField's |class|())) as boolean then
-			((contents of sub)'s setFrameSize:{pdFieldW, sh})
+			if tg > 200 then
+				((contents of sub)'s setFrameSize:{pdFieldW - pfxW - 5, sh}) -- a level 2 field, before its Prefix
+			else
+				((contents of sub)'s setFrameSize:{pdFieldW, sh})
+			end if
+		end if
 		end if
 	end repeat
 end layoutLevelDoc
+
+-- the Prefix field after level 2 field i, which it narrows to make room
+on addPrefixField(i, ry, isOn)
+	my padPrefixes()
+	(level1Doc's viewWithTag:(200 + i))'s setFrameSize:{pdFieldW - pfxW - 5, 24}
+	set f to current application's NSTextField's textFieldWithString:(item i of level2Prefixes)
+	f's setFrame:{{pdRightX + pdFieldW - pfxW, ry}, {pfxW, 24}}
+	f's setTag:(400 + i)
+	f's setDelegate:me
+	f's setPlaceholderString:"Prefix"
+	f's setToolTip:"Shot folder prefix for this level 2 folder in every level 1 folder. Empty: Shot folder prefix (all rows). A prefix typed in the table wins"
+	f's setEnabled:(isOn and (cbShots is missing value or (cbShots's state()) as integer is 1))
+	level1Doc's addSubview:f
+end addPrefixField
 
 -- one field with + and − (− only when there is more than one row)
 on addFolderRow(t, x, ry, fieldTag, i, n, isOn, addAction, removeAction, hint)
@@ -1534,12 +1673,16 @@ end removeLevel1:
 
 on addLevel2:sender
 	set i to (sender's tag()) as integer
+	my padPrefixes()
 	set level2List to my insertAfter(level2List, i)
+	set level2Prefixes to my insertAfter(level2Prefixes, i)
 	my levelsChanged(201 + i)
 end addLevel2:
 
 on removeLevel2:sender
+	my padPrefixes()
 	set level2List to my removeAt(level2List, (sender's tag()) as integer)
+	set level2Prefixes to my removeAt(level2Prefixes, (sender's tag()) as integer)
 	my levelsChanged(0)
 end removeLevel2:
 
@@ -1670,6 +1813,7 @@ on syncRows()
 	set rowSubs to newSubs
 	set rowExtra to newExtra
 	set rowOwnName to newOwn
+	my followPrefixes() -- renamed level 2 folders take their Prefix field's prefix
 	tbl's reloadData()
 	my fitTable() -- taller or shorter, so every row shows
 end syncRows
@@ -1882,11 +2026,15 @@ on controlTextDidChange:aNotification
 	else if (obj's tag()) as integer is 301 then
 		-- shot prefix for every row the table hasn't given its own
 		-- empty: the placeholder SHOT
-		set t to my trim((obj's stringValue()) as text)
-		if t is "" then set t to "SHOT"
-		repeat with k from 1 to count of rowNames
-			if not my rowIsOwn(k) then set item k of rowNames to t
-		end repeat
+		-- (rows with a level 2 Prefix keep that)
+		my followPrefixes()
+		tbl's reloadData()
+	else if (obj's tag()) as integer > 400 then
+		-- a level 2 Prefix field: the prefix of that level 2 folder's rows not typed in the table
+		set i to ((obj's tag()) as integer) - 400
+		my padPrefixes()
+		if i ≤ (count of level2Prefixes) then set item i of level2Prefixes to (obj's stringValue()) as text
+		my followPrefixes()
 		tbl's reloadData()
 	else if (obj's tag()) as integer > 200 then
 		-- a level 2 field
@@ -2102,10 +2250,9 @@ on tableView:tv setObjectValue:val forTableColumn:col row:r
 		repeat while (count of rowOwnName) < i
 			set end of rowOwnName to false
 		end repeat
-		set allP to my trim((fAllPrefix's stringValue()) as text)
-		if allP is "" then set allP to "SHOT"
+		set allP to my inheritedPrefix(item i of rowLevelPaths)
 		if my trim(t) is "" then
-			-- cleared: the row follows the global prefix again
+			-- cleared: the row follows its level 2 Prefix or the global prefix again
 			set t to allP
 			set item i of rowOwnName to false
 		else
