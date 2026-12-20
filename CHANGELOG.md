@@ -2,7 +2,7 @@
 
 All notable changes to CO SuperSession are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## v0.4.1 – 2026-12-20
 
 - Level 2 folders: a new Prefix field beside each one sets the shot folder prefix of that level 2 folder in every level 1 folder (L beside LOOKBOOK gives every LOOKBOOK row L). A prefix typed in the table still wins; empty uses Shot folder prefix (all rows). The prefixes are remembered and saved in presets
 
