@@ -37,70 +37,61 @@ A two-day shoot for the lamp brand Lumara, with three key visuals (prefix KV) a 
 └── 04_DOCS/
 ```
 
-A fashion shoot can go a level deeper. Here the brand Halden shoots its FW27 season. It uses two collections, NORDYS and EMBER, as level 1 folders, with LOOKBOOK, CAMPAIGN and EDITORIAL as level 2 folders. The lookbook shots use the prefix L, the campaign shots C and the editorial shots E, typed once in the Prefix fields beside the level 2 folders, and numbering restarts in each folder. The lookbook rows get a pasted list of SKU codes (Paste list, Append), so each look folder carries its SKU, and the number of codes sets the number of looks: five for each collection. Only the lookbook rows have Subfolders ticked, so each look gets a full and a close subfolder. The campaign rows have Custom subfolders instead, so each campaign shot gets a main and a plates subfolder. There is no prelight folder. Folder naming is Balanced with the Shot folder prefix (client + job): the level 1 and level 2 folders keep short names, and each shot folder, and so every capture in it, carries the client, job, collection and level 2 folder. File names use Job, levels, shot + counter:
+A fashion shoot can go a level deeper. Here the brand Halden shoots its FW27 season. It uses two collections, NORDYS and EMBER, as level 1 folders, with Lookbook, Campaign and Ecomm as level 2 folders. The lookbook shots use the prefix L, the campaign shots C and the ecomm shots E, typed once in the Prefix fields beside the level 2 folders, and numbering restarts in each folder. Each collection gets three looks, one campaign shot and three ecomm shots. Only the ecomm rows have Subfolders ticked, so each ecomm shot gets a front, side, back and detail subfolder. The campaign rows have Custom subfolders instead, so each campaign shot gets a main and a plates subfolder. A prelight folder comes first. Folder naming is Balanced with the Shot folder prefix (client + job): the level 1 and level 2 folders keep short names, and each shot folder, and so every capture in it, carries the client, job, collection and level 2 folder. File names use Job, levels, shot + counter:
 
 ```
-2026-11-19_HALDEN_FW27/
+2026-12-20_HALDEN_FW27/
 ├── 00_RAW/
+│   ├── _prelight/
 │   ├── NORDYS/
-│   │   ├── LOOKBOOK/
-│   │   │   ├── HALDEN_FW27_NORDYS_LOOKBOOK_L01_NO4103A/
-│   │   │   │   ├── HALDEN_FW27_NORDYS_LOOKBOOK_L01_NO4103A_full/
-│   │   │   │   └── HALDEN_FW27_NORDYS_LOOKBOOK_L01_NO4103A_close/
-│   │   │   ├── HALDEN_FW27_NORDYS_LOOKBOOK_L02_NO4106B/
-│   │   │   │   ├── HALDEN_FW27_NORDYS_LOOKBOOK_L02_NO4106B_full/
-│   │   │   │   └── HALDEN_FW27_NORDYS_LOOKBOOK_L02_NO4106B_close/
-│   │   │   ├── HALDEN_FW27_NORDYS_LOOKBOOK_L03_NO4110A/
-│   │   │   │   ├── HALDEN_FW27_NORDYS_LOOKBOOK_L03_NO4110A_full/
-│   │   │   │   └── HALDEN_FW27_NORDYS_LOOKBOOK_L03_NO4110A_close/
-│   │   │   ├── HALDEN_FW27_NORDYS_LOOKBOOK_L04_NO4113A/
-│   │   │   │   ├── HALDEN_FW27_NORDYS_LOOKBOOK_L04_NO4113A_full/
-│   │   │   │   └── HALDEN_FW27_NORDYS_LOOKBOOK_L04_NO4113A_close/
-│   │   │   └── HALDEN_FW27_NORDYS_LOOKBOOK_L05_NO4117B/
-│   │   │       ├── HALDEN_FW27_NORDYS_LOOKBOOK_L05_NO4117B_full/
-│   │   │       └── HALDEN_FW27_NORDYS_LOOKBOOK_L05_NO4117B_close/
-│   │   ├── CAMPAIGN/
-│   │   │   ├── HALDEN_FW27_NORDYS_CAMPAIGN_C01/
-│   │   │   │   ├── HALDEN_FW27_NORDYS_CAMPAIGN_C01_main/
-│   │   │   │   └── HALDEN_FW27_NORDYS_CAMPAIGN_C01_plates/
-│   │   │   └── HALDEN_FW27_NORDYS_CAMPAIGN_C02/
-│   │   │       ├── HALDEN_FW27_NORDYS_CAMPAIGN_C02_main/
-│   │   │       └── HALDEN_FW27_NORDYS_CAMPAIGN_C02_plates/
-│   │   └── EDITORIAL/
-│   │       ├── HALDEN_FW27_NORDYS_EDITORIAL_E01/
-│   │       ├── HALDEN_FW27_NORDYS_EDITORIAL_E02/
-│   │       ├── HALDEN_FW27_NORDYS_EDITORIAL_E03/
-│   │       └── HALDEN_FW27_NORDYS_EDITORIAL_E04/
+│   │   ├── Lookbook/
+│   │   │   ├── HALDEN_FW27_NORDYS_Lookbook_L01/
+│   │   │   ├── HALDEN_FW27_NORDYS_Lookbook_L02/
+│   │   │   └── HALDEN_FW27_NORDYS_Lookbook_L03/
+│   │   ├── Campaign/
+│   │   │   └── HALDEN_FW27_NORDYS_Campaign_C01/
+│   │   │       ├── HALDEN_FW27_NORDYS_Campaign_C01_main/
+│   │   │       └── HALDEN_FW27_NORDYS_Campaign_C01_plates/
+│   │   └── Ecomm/
+│   │       ├── HALDEN_FW27_NORDYS_Ecomm_E01/
+│   │       │   ├── HALDEN_FW27_NORDYS_Ecomm_E01_front/
+│   │       │   ├── HALDEN_FW27_NORDYS_Ecomm_E01_side/
+│   │       │   ├── HALDEN_FW27_NORDYS_Ecomm_E01_back/
+│   │       │   └── HALDEN_FW27_NORDYS_Ecomm_E01_detail/
+│   │       ├── …
+│   │       └── HALDEN_FW27_NORDYS_Ecomm_E03/
+│   │           ├── HALDEN_FW27_NORDYS_Ecomm_E03_front/
+│   │           ├── HALDEN_FW27_NORDYS_Ecomm_E03_side/
+│   │           ├── HALDEN_FW27_NORDYS_Ecomm_E03_back/
+│   │           └── HALDEN_FW27_NORDYS_Ecomm_E03_detail/
 │   └── EMBER/
-│       ├── LOOKBOOK/
-│       │   ├── HALDEN_FW27_EMBER_LOOKBOOK_L01_EM4204A/
-│       │   │   ├── HALDEN_FW27_EMBER_LOOKBOOK_L01_EM4204A_full/
-│       │   │   └── HALDEN_FW27_EMBER_LOOKBOOK_L01_EM4204A_close/
-│       │   ├── HALDEN_FW27_EMBER_LOOKBOOK_L02_EM4207B/
-│       │   │   ├── HALDEN_FW27_EMBER_LOOKBOOK_L02_EM4207B_full/
-│       │   │   └── HALDEN_FW27_EMBER_LOOKBOOK_L02_EM4207B_close/
-│       │   ├── …
-│       │   └── HALDEN_FW27_EMBER_LOOKBOOK_L05_EM4218B/
-│       │       ├── HALDEN_FW27_EMBER_LOOKBOOK_L05_EM4218B_full/
-│       │       └── HALDEN_FW27_EMBER_LOOKBOOK_L05_EM4218B_close/
-│       ├── CAMPAIGN/
-│       │   ├── HALDEN_FW27_EMBER_CAMPAIGN_C01/
-│       │   │   ├── HALDEN_FW27_EMBER_CAMPAIGN_C01_main/
-│       │   │   └── HALDEN_FW27_EMBER_CAMPAIGN_C01_plates/
-│       │   └── HALDEN_FW27_EMBER_CAMPAIGN_C02/
-│       │       ├── HALDEN_FW27_EMBER_CAMPAIGN_C02_main/
-│       │       └── HALDEN_FW27_EMBER_CAMPAIGN_C02_plates/
-│       └── EDITORIAL/
-│           ├── HALDEN_FW27_EMBER_EDITORIAL_E01/
+│       ├── Lookbook/
+│       │   ├── HALDEN_FW27_EMBER_Lookbook_L01/
+│       │   ├── HALDEN_FW27_EMBER_Lookbook_L02/
+│       │   └── HALDEN_FW27_EMBER_Lookbook_L03/
+│       ├── Campaign/
+│       │   └── HALDEN_FW27_EMBER_Campaign_C01/
+│       │       ├── HALDEN_FW27_EMBER_Campaign_C01_main/
+│       │       └── HALDEN_FW27_EMBER_Campaign_C01_plates/
+│       └── Ecomm/
+│           ├── HALDEN_FW27_EMBER_Ecomm_E01/
+│           │   ├── HALDEN_FW27_EMBER_Ecomm_E01_front/
+│           │   ├── HALDEN_FW27_EMBER_Ecomm_E01_side/
+│           │   ├── HALDEN_FW27_EMBER_Ecomm_E01_back/
+│           │   └── HALDEN_FW27_EMBER_Ecomm_E01_detail/
 │           ├── …
-│           └── HALDEN_FW27_EMBER_EDITORIAL_E04/
+│           └── HALDEN_FW27_EMBER_Ecomm_E03/
+│               ├── HALDEN_FW27_EMBER_Ecomm_E03_front/
+│               ├── HALDEN_FW27_EMBER_Ecomm_E03_side/
+│               ├── HALDEN_FW27_EMBER_Ecomm_E03_back/
+│               └── HALDEN_FW27_EMBER_Ecomm_E03_detail/
 ├── 01_SELECTS/
 ├── 02_OUTPUT/
 ├── 03_TRASH/
 └── 04_DOCS/
 ```
 
-A capture in the close subfolder of the second Ember look could then be named `HALDEN_FW27_EMBER_LOOKBOOK_L02_EM4207B_close_0001`.
+A capture in the side subfolder of the second Ember ecomm shot could then be named `HALDEN_FW27_EMBER_Ecomm_E02_side_0001`.
 
 When the session is ready, Capture One opens on the first capture folder.
 
@@ -160,7 +151,7 @@ The window works from top to bottom, and the preview updates as you type. Hover 
 2. **Session folders.** Name the RAW, selects, output, trash and documents folders.
 3. **Date format and separators.** Set how the date is written (for example `YYYY-MM-DD` or `YYMMDD`) and which characters join the parts of each name.
 4. **Prelight folder.** If you turn it on, a folder is created inside RAW and used as the first capture folder.
-5. **Level 1 folders.** Add groups such as days, locations or collections. Turn on **Level 2 folders** to add a second level inside each one, for example `Studio/DAY1`. The small **Prefix** field beside each level 2 folder sets the shot folder prefix for that level 2 folder in every level 1 folder, for example L beside LOOKBOOK; leave it empty to use **Shot folder prefix (all rows)**.
+5. **Level 1 folders.** Add groups such as days, locations or collections. Turn on **Level 2 folders** to add a second level inside each one, for example `Studio/DAY1`. The small **Prefix** field beside each level 2 folder sets the shot folder prefix for that level 2 folder in every level 1 folder, for example L beside Lookbook; leave it empty to use **Shot folder prefix (all rows)**.
 6. **Shot folders.** Each row in the table is one group of shots. Click a cell to change its shot folder prefix or its number of shots. Type a number in **Shots per folder (all rows)** (10 the first time) to use it for every row. Type a prefix in **Shot folder prefix (all rows)** (SHOT the first time) to use it for every row whose folder prefix you haven't typed in the table or set with a level 2 **Prefix**; clear a row's prefix to make it follow those fields again. With Level 2 folders on, there is one row per level 1 and level 2 pair (`Studio/DAY1`, `Studio/DAY2`, `Rooftop/DAY1`…), shown in the **Level 1** and **Level 2** columns. Click either header to group the rows by it. The table grows to show every row without scrolling; drag the window's bottom edge to make it taller still (remembered).
 7. **Pasted lists.** Select one or more rows (⌘A selects all), then click **Paste list…** or the row's **List** cell. Paste one name per line and press ⌘Return. The number of names sets the number of shots for that row. **Remove list** goes back to plain numbering. Choose how the names are used:
    - **Append** keeps the number and adds the name: `SHOT01_NL4102`
@@ -168,9 +159,9 @@ The window works from top to bottom, and the preview updates as you type. Hover 
 8. **Shot subfolders.** Optional. Type a short list such as `main, plates` or `full, medium, close` to get those folders inside every shot folder. They are not numbered, and each is named after its shot (`SHOT01/SHOT01_main`), so the shot stays in the capture file name. Only table rows with **Subfolders** checked get them; untick a row to keep its shot folders plain. To give a row extra subfolders of its own, click its **Custom subfolders** cell and paste them, one per line (select several rows first to give them all the same list); they are added to that row's shot folders on top of the shot subfolders, and work even with Subfolders unticked.
 9. **Shot folder count.** Choose whether numbering restarts in each folder, continues per shot prefix, or continues across all folders.
 10. **Folder naming.** Choose how much of the folders above it each folder name repeats:
-   - **Simple**: plain names: `NORDYS/LOOKBOOK/L01`
-   - **Balanced**: only the folder you capture into carries the folders above it: `NORDYS/LOOKBOOK/NORDYS_LOOKBOOK_L01`
-   - **Dense**: every folder carries the folders above it: `NORDYS/NORDYS_LOOKBOOK/NORDYS_LOOKBOOK_L01`
+   - **Simple**: plain names: `NORDYS/Lookbook/L01`
+   - **Balanced**: only the folder you capture into carries the folders above it: `NORDYS/Lookbook/NORDYS_Lookbook_L01`
+   - **Dense**: every folder carries the folders above it: `NORDYS/NORDYS_Lookbook/NORDYS_Lookbook_L01`
 
    Shot folders are either simple or fully mobile. With Balanced or Dense, a shot folder keeps all the information it needs in its own name, so moving it out of the session or sending it on its own loses nothing; add the **Shot folder prefix** to carry the client + job (and date) too.
 
