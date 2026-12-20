@@ -168,9 +168,9 @@ The window works from top to bottom, and the preview updates as you type. Hover 
 8. **Shot subfolders.** Optional. Type a short list such as `main, plates` or `full, medium, close` to get those folders inside every shot folder. They are not numbered, and each is named after its shot (`SHOT01/SHOT01_main`), so the shot stays in the capture file name. Only table rows with **Subfolders** checked get them; untick a row to keep its shot folders plain. To give a row extra subfolders of its own, click its **Custom subfolders** cell and paste them, one per line (select several rows first to give them all the same list); they are added to that row's shot folders on top of the shot subfolders, and work even with Subfolders unticked.
 9. **Shot folder count.** Choose whether numbering restarts in each folder, continues per shot prefix, or continues across all folders.
 10. **Folder naming.** Choose how much of the folders above it each folder name repeats:
-   - **Simple**: plain names: `NORDLYS/LOOKBOOK/L01`
-   - **Balanced**: only the folder you capture into carries the folders above it: `NORDLYS/LOOKBOOK/NORDLYS_LOOKBOOK_L01`
-   - **Dense**: every folder carries the folders above it: `NORDLYS/NORDLYS_LOOKBOOK/NORDLYS_LOOKBOOK_L01`
+   - **Simple**: plain names: `NORDYS/LOOKBOOK/L01`
+   - **Balanced**: only the folder you capture into carries the folders above it: `NORDYS/LOOKBOOK/NORDYS_LOOKBOOK_L01`
+   - **Dense**: every folder carries the folders above it: `NORDYS/NORDYS_LOOKBOOK/NORDYS_LOOKBOOK_L01`
 
    Shot folders are either simple or fully mobile. With Balanced or Dense, a shot folder keeps all the information it needs in its own name, so moving it out of the session or sending it on its own loses nothing; add the **Shot folder prefix** to carry the client + job (and date) too.
 
