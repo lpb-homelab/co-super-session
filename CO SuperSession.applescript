@@ -493,7 +493,7 @@ on buildWindow()
 	if my readPref("level1", "") is not "" then cbLevel1's setState:1
 	cbLevel1's setToolTip:"A folder level inside RAW, e.g. one folder per brand or day"
 	v's addSubview:cbLevel1
-	set level1Scroll to current application's NSScrollView's alloc()'s initWithFrame:{{162, y}, {463, vis * lvlRowH}}
+	set level1Scroll to current application's NSScrollView's alloc()'s initWithFrame:{{162, y}, {459, vis * lvlRowH}}
 	level1Scroll's setDrawsBackground:false
 	level1Scroll's setBorderType:0
 	level1Scroll's setHasVerticalScroller:true
@@ -528,7 +528,7 @@ on buildWindow()
 	if allCount is "0" then set allCount to ""
 	set fAllCounts to my addField(v, allCount, 18, y + 92, 145)
 	fAllCounts's setPlaceholderString:"10"
-	fAllCounts's setFrame:{{18, y + 95}, {44, 18}} -- sized for up to 3 digits
+	(my boxOf(fAllCounts))'s setFrame:{{18, y + 95}, {44, 18}} -- sized for up to 3 digits
 	fAllCounts's setTag:300
 	fAllCounts's setToolTip:"Number of shots for every row in the table"
 	-- the prefix: a prefix typed in the table wins over it
@@ -539,7 +539,7 @@ on buildWindow()
 	-- starts at the last used prefix (empty the first time; empty means the placeholder SHOT)
 	set fAllPrefix to my addField(v, defPrefix, 18, y + 52, 145)
 	fAllPrefix's setPlaceholderString:"SHOT"
-	fAllPrefix's setFrame:{{18, y + 55}, {137, 18}}
+	(my boxOf(fAllPrefix))'s setFrame:{{18, y + 55}, {137, 18}}
 	fAllPrefix's setTag:301
 	fAllPrefix's setToolTip:"Global shot folder prefix, unless overwritten"
 	-- a pasted list of folder names for the selected row
@@ -620,8 +620,9 @@ on buildWindow()
 	tbl's setUsesAlternatingRowBackgroundColors:false
 	tbl's setBackgroundColor:(my gray(35))
 	tbl's setSelectionHighlightStyle:-1
+	tbl's setStyle:4 -- plain: no empty space around the rows
 	tbl's setIntercellSpacing:{0, 0}
-	tbl's setRowHeight:20
+	tbl's setRowHeight:18
 	tbl's setDataSource:me
 	tbl's setDelegate:me
 	tbl's setTarget:me
@@ -750,13 +751,12 @@ on buildWindow()
 	cancelBtn's setAutoresizingMask:1 -- buttons stay at the right edge
 	createBtn's setAutoresizingMask:1
 	set presetPopup to current application's NSPopUpButton's alloc()'s initWithFrame:{{18, 16}, {176, 20}} pullsDown:true
-	my stylePopup(presetPopup)
+	my stylePopup(v, presetPopup)
 	presetPopup's setToolTip:"Save every setting in the window under a name, or load one"
-	v's addSubview:presetPopup
 	my buildPresetMenu()
 
-	set stretchy to {fClient, fJob, fLocation, level1Scroll, tblScroll, hint, fShotSubs, fFilePrefix}
-	if askPhotographer then set end of stretchy to fPhotog
+	set stretchy to {my boxOf(fClient), my boxOf(fJob), fLocation, level1Scroll, tblScroll, hint, my boxOf(fShotSubs), my boxOf(fFilePrefix)}
+	if askPhotographer then set end of stretchy to my boxOf(fPhotog)
 	repeat with x in stretchy
 		my setHMask(contents of x, 2)
 	end repeat
@@ -764,9 +764,9 @@ on buildWindow()
 		my setHMask(contents of x, 1)
 	end repeat
 
+	my growOnly(3) -- first: refresh widens the window when the file name needs it
 	my syncRows()
 	my refresh()
-	my growOnly(3)
 	my lockHeight()
 	my fitTable()
 	-- the sections folded last time
@@ -1158,7 +1158,7 @@ on refreshBody()
 	set rFilePrefix to my spacesToDashes(my trim(wantFilePrefix))
 	if rFilePrefix is "" then set rFilePrefix to rJob
 	fFilePrefix's setPlaceholderString:rJob
-	fFilePrefix's setHidden:(wantFileMode is not 1)
+	(my boxOf(fFilePrefix))'s setHidden:(wantFileMode is not 1)
 	if wantFileMode is 1 and (my hasBadChars(rFilePrefix)) then my addProblem("Please don't use " & badCharsText & " in the file prefix.")
 	set nameParts to {}
 	set rLostNote to ""
@@ -1570,7 +1570,7 @@ on layoutFolders()
 	set {{fx, fy}, {fw, fh}} to formView's frame()
 	set w to ((fw - 20 - 165 - 4 * 5) / 5) as integer
 	repeat with i from 1 to count of fFolders
-		set f to item i of fFolders
+		set f to my boxOf(item i of fFolders)
 		set {{x, y}, {ww, hh}} to f's frame()
 		(f's setFrame:{{165 + (i - 1) * (w + 5), y}, {w, hh}})
 	end repeat
@@ -1599,7 +1599,12 @@ on layoutLevelDoc()
 	if oldW is pdFieldW and oldX is pdRightX then return
 	repeat with sub in (level1Doc's subviews() as list)
 		set {{sx, sy}, {sw, sh}} to (contents of sub)'s frame()
-		set tg to ((contents of sub)'s tag()) as integer
+		set isField to ((contents of sub)'s isKindOfClass:(current application's NSBox's |class|())) as boolean
+		if isField then
+			set tg to my boxTag(contents of sub)
+		else
+			set tg to ((contents of sub)'s tag()) as integer
+		end if
 		if tg > 400 then
 			-- a level 2 Prefix field: stays at the end of its level 2 field
 			((contents of sub)'s setFrameOrigin:{pdRightX + pdFieldW - pfxW, sy})
@@ -1612,7 +1617,7 @@ on layoutLevelDoc()
 		set off to sx - colOld
 		if off > oldW then set off to off - oldW + pdFieldW -- a + or − button after the field
 		((contents of sub)'s setFrameOrigin:{colNew + off, sy})
-		if ((contents of sub)'s isKindOfClass:(current application's NSTextField's |class|())) as boolean then
+		if isField then
 			if tg > 200 then
 				((contents of sub)'s setFrameSize:{pdFieldW - pfxW - 5, sh}) -- a level 2 field, before its Prefix
 			else
@@ -1626,28 +1631,24 @@ end layoutLevelDoc
 -- the Prefix field after level 2 field i, which it narrows to make room
 on addPrefixField(i, ry, isOn)
 	my padPrefixes()
-	(level1Doc's viewWithTag:(200 + i))'s setFrameSize:{pdFieldW - pfxW - 5, 18}
+	(my boxOf(level1Doc's viewWithTag:(200 + i)))'s setFrameSize:{pdFieldW - pfxW - 5, 18}
 	set f to current application's NSTextField's textFieldWithString:(item i of level2Prefixes)
-	my styleField(f)
-	f's setFrame:{{pdRightX + pdFieldW - pfxW, ry}, {pfxW, 18}}
+	my boxField(level1Doc, f, {{pdRightX + pdFieldW - pfxW, ry}, {pfxW, 18}})
 	f's setTag:(400 + i)
 	f's setDelegate:me
 	f's setPlaceholderString:"Prefix"
 	f's setToolTip:"Shot folder prefix for this level 2 folder in every level 1 folder. Empty: Shot folder prefix (all rows). A prefix typed in the table wins"
 	f's setEnabled:(isOn and (cbShots is missing value or (cbShots's state()) as integer is 1))
-	level1Doc's addSubview:f
 end addPrefixField
 
 -- one field with + and − (− only when there is more than one row)
 on addFolderRow(t, x, ry, fieldTag, i, n, isOn, addAction, removeAction, hint)
 	set f to current application's NSTextField's textFieldWithString:t
-	my styleField(f)
-	f's setFrame:{{x, ry}, {pdFieldW, 18}}
+	my boxField(level1Doc, f, {{x, ry}, {pdFieldW, 18}})
 	f's setTag:fieldTag
 	f's setDelegate:me
 	-- (no placeholder text in level folder and level 2 fields)
 	f's setEnabled:isOn
-	level1Doc's addSubview:f
 	set b to current application's NSButton's buttonWithImage:(current application's NSImage's imageNamed:"NSAddTemplate") target:me action:addAction
 	my styleButton(b)
 	b's setFrame:{{x + pdFieldW + 5, ry}, {24, 18}}
@@ -2724,13 +2725,41 @@ on styleField(f)
 	f's setFont:(my uiFont())
 	f's setBezeled:false
 	f's setBordered:false
-	f's setDrawsBackground:true
-	f's setBackgroundColor:(my gray(35))
+	f's setDrawsBackground:false -- see boxField
 	f's setTextColor:(my gray(199))
 	f's cell()'s setUsesSingleLineMode:true
 	f's cell()'s setScrollable:true
-	my roundCorners(f, 3)
 end styleField
+
+-- Puts field f in v at frame r, inside a dark box of that size. A borderless field draws its text
+-- against its top edge, so the field is 2 lower than the box and starts 1 below its top: that
+-- centres the text. Move, resize or hide the box (boxOf), and the field goes along
+on boxField(v, f, r)
+	my styleField(f)
+	set {{x, y}, {wd, h}} to r
+	set bx to my colorBox(r, my gray(35), 3)
+	v's addSubview:bx
+	f's setFrame:{{0, 1}, {wd, h - 2}}
+	f's setAutoresizingMask:2
+	bx's addSubview:f
+end boxField
+
+-- the tag of the field in box bx
+on boxTag(bx)
+	set v to bx
+	repeat until (v's isKindOfClass:(current application's NSTextField's |class|())) as boolean
+		set v to v's subviews()'s lastObject()
+	end repeat
+	return (v's tag()) as integer
+end boxTag
+
+on boxOf(f)
+	set bx to f's superview()
+	repeat until (bx's isKindOfClass:(current application's NSBox's |class|())) as boolean
+		set bx to bx's superview()
+	end repeat
+	return bx
+end boxOf
 
 on styleButton(b)
 	b's setFont:(my uiFont())
@@ -2744,8 +2773,11 @@ on buttonColors(b, backCol, textCol)
 	b's setContentTintColor:textCol
 end buttonColors
 
-on stylePopup(p)
+-- a borderless pop-up doesn't draw a background, so it gets a box behind it
+on stylePopup(v, p)
 	my styleButton(p)
+	v's addSubview:(my colorBox(p's frame(), my gray(65), 4))
+	v's addSubview:p
 end stylePopup
 
 -- Create Session is orange when it can be clicked
@@ -2769,7 +2801,7 @@ end styleCheck
 on rightAlign(b, y)
 	b's sizeToFit()
 	set {{bx, |by|}, {bw, bh}} to b's frame()
-	b's setFrame:{{155 - bw, y}, {bw, 20}}
+	b's setFrame:{{160 - bw, y}, {bw, 20}} -- 6 empty points after the text
 	b's setAutoresizingMask:8
 end rightAlign
 
@@ -2980,19 +3012,16 @@ end addLabelAt
 
 on addField(v, t, x, y, wd)
 	set f to current application's NSTextField's textFieldWithString:t
-	my styleField(f)
-	f's setFrame:{{x, y + 1}, {wd, 18}}
+	my boxField(v, f, {{x, y + 1}, {wd, 18}})
 	f's setDelegate:me
-	v's addSubview:f
 	return f
 end addField
 
 on addPopup(v, x, y, wd)
 	set p to current application's NSPopUpButton's alloc()'s initWithFrame:{{x, y}, {wd, 20}} pullsDown:false
-	my stylePopup(p)
+	my stylePopup(v, p)
 	p's setTarget:me
 	p's setAction:"popupChanged:"
-	v's addSubview:p
 	return p
 end addPopup
 
