@@ -2739,9 +2739,9 @@ on styleButton(b)
 	my roundCorners(b, 4)
 end styleButton
 
-on buttonColors(b, back, front)
-	b's cell()'s setBackgroundColor:back
-	b's setContentTintColor:front
+on buttonColors(b, backCol, textCol)
+	b's cell()'s setBackgroundColor:backCol
+	b's setContentTintColor:textCol
 end buttonColors
 
 on stylePopup(p)
