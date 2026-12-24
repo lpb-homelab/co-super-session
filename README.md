@@ -145,7 +145,7 @@ Writing copyright directly needs Capture One Studio. Without Studio, the script 
 
 ## Using it
 
-The window works from top to bottom, and the preview updates as you type. Hover over a field for a hint.
+The window works from top to bottom, and the preview updates as you type. Hover over a field for a hint. Click a section's title to fold it away, which helps on a small screen.
 
 1. **Client, job and photographer.** These make up the session name and the copyright. **Location** is where the session folder is created. Use **Choose…** to change it.
 2. **Session folders.** Name the RAW, selects, output, trash and documents folders.

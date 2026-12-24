@@ -46,6 +46,13 @@ property badCharsText : "/ : \\ * ? \" < > |" -- the same, as shown in messages
 
 ---------- WINDOW STATE (filled at run time) ----------
 property win : missing value
+property secViews : {} -- the window's sections, top to bottom: Session … Sample (see addSection)
+property secBodies : {} -- the part of each section that folds away
+property secHeads : {} -- the clickable title bar of each section
+property secFullH : {} -- each section's unfolded height
+property secFolded : {} -- true for a folded section (remembered between runs)
+property headH : 25 -- height of a section's title bar
+property lvlRowH : 26 -- height of a row in the level folder area
 property fLocation : missing value
 property fJob : missing value
 property fClient : missing value
@@ -344,63 +351,79 @@ on buildWindow()
 	nsApp's setActivationPolicy:1
 	my installEditMenu(nsApp)
 	my loadLevelLists()
-	set winH to 956 + ((my visibleLevelRows()) - 1) * 30
-	if askPhotographer then set winH to winH + 32
-	set cursorTop to 20
+	set nSession to 3
+	if askPhotographer then set nSession to 4
+	-- the body height of each section: rows of 20 with 7 between them, 4 above and 6 below
+	set bodyHs to {nSession * 27 + 10, 3 * 27 + 10, 27 + (my visibleLevelRows()) * lvlRowH + 11, tblBase + 7 + 23 + 27 + 10, 4 * 27 + 10, 29 + 33 + 27 + 10}
+	set footH to 88
+	set totalH to footH
+	repeat with h in bodyHs
+		set totalH to totalH + headH + (contents of h) + 2 -- 2: the dark line between sections
+	end repeat
+	set {secViews, secBodies, secHeads, secFullH, secFolded} to {{}, {}, {}, {}, {}}
 	set userW to my prefInt("winwidth", 640)
 	-- titled, closable, resizable: the width can be dragged, the height is locked (lockHeight)
-	set w to current application's NSWindow's alloc()'s initWithContentRect:{{0, 0}, {640, winH}} styleMask:11 backing:2 defer:false
+	set w to current application's NSWindow's alloc()'s initWithContentRect:{{0, 0}, {640, totalH}} styleMask:11 backing:2 defer:false
 	w's setTitle:("CO SuperSession v" & scriptVersion)
 	w's setReleasedWhenClosed:false
 	w's setDelegate:me
+	my darkWindow(w)
+	w's setBackgroundColor:(my gray(25))
 	w's setLevel:3 -- floating, stays above Capture One
 	w's setAutorecalculatesKeyViewLoop:true -- Tab also reaches level 1 fields added later
 	set win to w
 	set cv to w's contentView()
 	-- the form follows the window's size: labels stay on the left, the wide fields and the shots
 	-- table stretch, the controls at the right edge move with it (setHorizontalMasks)
-	set v to current application's NSView's alloc()'s initWithFrame:{{0, 0}, {640, winH}}
+	set v to current application's NSView's alloc()'s initWithFrame:{{0, 0}, {640, totalH}}
 	v's setAutoresizingMask:18
 	cv's addSubview:v
 	set formView to v
+	set secTop to totalH
 
+	set v to my addSection("Session", secTop, item 1 of bodyHs)
+	set secTop to secTop - headH - (item 1 of bodyHs) - 2
 	-- client first (the broader one), then the job; together they form the job part of the names
-	set y to my nextRow(24)
-	my addLabel(v, "Client:", y)
+	set y to my nextRow(20)
+	my addLabel(v, "Client", y)
 	set fClient to my addField(v, my readPref("client", ""), 165, y, 455)
 	fClient's setPlaceholderString:"e.g. Nike"
 	fClient's setToolTip:"Goes into the session name and, through Client + job, the folder and file names"
 
-	set y to my nextRow(24)
-	my addLabel(v, "Job name:", y)
+	set y to my nextRow(20)
+	my addLabel(v, "Job name", y)
 	set fJob to my addField(v, my readPref("jobname", my readPref("job", "")), 165, y, 455)
 	fJob's setPlaceholderString:"e.g. Air Max campaign"
 	fJob's setToolTip:"Job or project name. Leave it empty to use the client name alone"
 
 	if askPhotographer then
-		set y to my nextRow(24)
-		my addLabel(v, "Photographer:", y)
+		set y to my nextRow(20)
+		my addLabel(v, "Photographer", y)
 		set fPhotog to my addField(v, my readPref("photographer", ""), 165, y, 455)
 		fPhotog's setPlaceholderString:"for copyright metadata (needs Capture One Studio; empty = skip)"
 		fPhotog's setToolTip:"Copyright metadata (Capture One Studio)"
 	end if
 
-	set y to my nextRow(24)
-	my addLabel(v, "Location:", y)
+	set y to my nextRow(20)
+	my addLabel(v, "Location", y)
 	set fLocation to current application's NSTextField's labelWithString:""
-	fLocation's setFrame:{{165, y + 3}, {345, 20}}
+	my styleLabel(fLocation)
+	fLocation's setFrame:{{165, y + 2}, {345, 16}}
 	fLocation's setLineBreakMode:5 -- truncate in the middle
 	v's addSubview:fLocation
 	set b to current application's NSButton's buttonWithTitle:"Choose…" target:me action:"chooseLocation:"
-	b's setFrame:{{515, y - 4}, {110, 32}}
+	my styleButton(b)
+	b's setFrame:{{530, y}, {90, 20}}
 	b's setToolTip:"Pick the folder the session is created in"
 	v's addSubview:b
 	set chooseBtn to b
 	my showLocation()
 
+	set v to my addSection("Session Folders", secTop, item 2 of bodyHs)
+	set secTop to secTop - headH - (item 2 of bodyHs) - 2
 	-- session folder names; the settings at the top of the script are the defaults
-	set y to my nextRow(24)
-	my addLabel(v, "Session folders:", y)
+	set y to my nextRow(20)
+	my addLabel(v, "Session folders", y)
 	set fFolders to {}
 	set defaultNames to {rawName, selectsName, outputName, trashName, ""}
 	if extraFolders is not {} then set item 5 of defaultNames to item 1 of extraFolders
@@ -411,27 +434,28 @@ on buildWindow()
 		set end of fFolders to f
 	end repeat
 
-	set y to my nextRow(24)
-	my addLabel(v, "Date format:", y)
+	set y to my nextRow(20)
+	my addLabel(v, "Date format", y)
 	set fmt to my readPref("dateformat", "YYYY-MM-DD")
 	set fDateFmt to my addField(v, fmt, 165, y, 130)
 	fDateFmt's setToolTip:"YYYY  YY  MMM  MM  DD in any order, e.g. YYMMDD"
-	my addLabelAt(v, "Date:", 315, y, 45)
+	my addLabelAt(v, "Date", 315, y, 45)
 	set fDate to my addField(v, my formatToday(my dashOnly(fmt)), 360, y, 140)
 
-	set y to my nextRow(24)
-	my addLabel(v, "Separator logic:", y)
+	set y to my nextRow(20)
+	my addLabel(v, "Separator logic", y)
 	set rbSep to {}
 	set sepTitles to {"Standard", "All dashes", "All underscores", "Standard"}
 	repeat with i from 1 to 4
 		set rb to (current application's NSButton's radioButtonWithTitle:(item i of sepTitles) target:me action:"sepChanged:")
-		(rb's setFrame:{{item i of {165, 265, 370, 505}, y + 1}, {item i of {95, 100, 130, 110}, 22}})
+		(rb's setFrame:{{item i of {165, 265, 370, 505}, y}, {item i of {95, 100, 130, 110}, 20}})
+		my styleCheck(rb, true)
 		if i is 4 then
 			-- upside down, as it should be; circle drawn on the right so the turn puts it on the left
 			(rb's setImagePosition:3)
 			rb's sizeToFit()
 			set {{fx0, fy0}, {bw, bh}} to rb's frame()
-			(rb's setFrame:{{505, y + 1}, {bw, 22}})
+			(rb's setFrame:{{505, y}, {bw, 20}})
 			(rb's setFrameCenterRotation:180)
 		end if
 		(rb's setTag:i)
@@ -440,10 +464,13 @@ on buildWindow()
 		set end of rbSep to rb
 	end repeat
 
+	set v to my addSection("Capture Folders", secTop, item 3 of bodyHs)
+	set secTop to secTop - headH - (item 3 of bodyHs) - 2
 	-- prelight: a first capture folder inside RAW; the setting at the top is the default name
-	set y to my nextRow(24)
-	set cbPrelight to current application's NSButton's checkboxWithTitle:"Prelight folder:" target:me action:"prelightToggled:"
-	cbPrelight's setFrame:{{18, y + 1}, {145, 22}}
+	set y to my nextRow(20)
+	set cbPrelight to current application's NSButton's checkboxWithTitle:"Prelight folder" target:me action:"prelightToggled:"
+	my styleCheck(cbPrelight, false)
+	my rightAlign(cbPrelight, y)
 	set defPrelight to prelightName
 	if defPrelight is "" then set defPrelight to "_prelight"
 	set onPref to my readPref("prelight", "")
@@ -455,35 +482,34 @@ on buildWindow()
 	fPrelight's setToolTip:"Created inside RAW and used as the first capture folder"
 	fPrelight's setEnabled:((cbPrelight's state()) as integer is 1)
 
-	-- everything above the level folders stays pinned to the top when the window grows
-	repeat with sub in (v's subviews() as list)
-		(sub's setAutoresizingMask:8)
-	end repeat
-
 	-- level folders: one field per folder, + adds one below, − removes it.
 	-- The area grows the window up to 5 rows, then scrolls.
 	set vis to my visibleLevelRows()
-	set y to my nextRow(24 + (vis - 1) * 30)
-	set cbLevel1 to current application's NSButton's checkboxWithTitle:"Level 1 folders:" target:me action:"level1Toggled:"
-	cbLevel1's setFrame:{{18, y + (vis - 1) * 30 + 1}, {145, 22}}
+	set y to my nextRow(vis * lvlRowH)
+	set cbLevel1 to current application's NSButton's checkboxWithTitle:"Level 1 folders" target:me action:"level1Toggled:"
+	my styleCheck(cbLevel1, false)
+	my rightAlign(cbLevel1, y + (vis - 1) * lvlRowH + 4)
 	cbLevel1's setAutoresizingMask:8
 	if my readPref("level1", "") is not "" then cbLevel1's setState:1
 	cbLevel1's setToolTip:"A folder level inside RAW, e.g. one folder per brand or day"
 	v's addSubview:cbLevel1
-	set level1Scroll to current application's NSScrollView's alloc()'s initWithFrame:{{162, y - 3}, {463, vis * 30}}
+	set level1Scroll to current application's NSScrollView's alloc()'s initWithFrame:{{162, y}, {463, vis * lvlRowH}}
 	level1Scroll's setDrawsBackground:false
 	level1Scroll's setBorderType:0
 	level1Scroll's setHasVerticalScroller:true
 	level1Scroll's setAutohidesScrollers:true
 	level1Scroll's setAutoresizingMask:16 -- grows with the window
-	set level1Doc to current application's NSView's alloc()'s initWithFrame:{{0, 0}, {455, vis * 30}}
+	set level1Doc to current application's NSView's alloc()'s initWithFrame:{{0, 0}, {455, vis * lvlRowH}}
 	level1Scroll's setDocumentView:level1Doc
 	v's addSubview:level1Scroll
 	my rebuildLevelRows(0)
 
+	set v to my addSection("Shot Folders", secTop, item 4 of bodyHs)
+	set secTop to secTop - headH - (item 4 of bodyHs) - 2
 	set y to my nextRow(tblBase)
-	set cbShots to current application's NSButton's checkboxWithTitle:"Shot folders:" target:me action:"shotsToggled:"
-	cbShots's setFrame:{{18, y + 130}, {145, 22}}
+	set cbShots to current application's NSButton's checkboxWithTitle:"Shot folders" target:me action:"shotsToggled:"
+	my styleCheck(cbShots, false)
+	cbShots's setFrame:{{18, y + 132}, {140, 20}}
 	if my readPref("shotfolders", "") is "" then
 		-- no saved choice yet: 0 shots = no shot folders
 		if defCount is not "0" then cbShots's setState:1
@@ -496,40 +522,41 @@ on buildWindow()
 	set allLbl to my addLabelAt(v, "Shots per folder (all rows)", 18, y + 92, 145)
 	allLbl's setFrame:{{18, y + 116}, {145, 14}}
 	allLbl's setFont:(current application's NSFont's systemFontOfSize:10)
-	allLbl's setTextColor:(current application's NSColor's secondaryLabelColor)
+	allLbl's setTextColor:(my gray(160))
 	-- starts at the last used number (empty the first time; empty means the placeholder 10; never 0)
 	set allCount to defCount
 	if allCount is "0" then set allCount to ""
 	set fAllCounts to my addField(v, allCount, 18, y + 92, 145)
 	fAllCounts's setPlaceholderString:"10"
-	fAllCounts's setFrame:{{18, y + 92}, {44, 22}} -- sized for up to 3 digits
+	fAllCounts's setFrame:{{18, y + 95}, {44, 18}} -- sized for up to 3 digits
 	fAllCounts's setTag:300
 	fAllCounts's setToolTip:"Number of shots for every row in the table"
 	-- the prefix: a prefix typed in the table wins over it
 	set preLbl to my addLabelAt(v, "Shot folder prefix (all rows)", 18, y + 52, 145)
 	preLbl's setFrame:{{18, y + 76}, {145, 14}}
 	preLbl's setFont:(current application's NSFont's systemFontOfSize:10)
-	preLbl's setTextColor:(current application's NSColor's secondaryLabelColor)
+	preLbl's setTextColor:(my gray(160))
 	-- starts at the last used prefix (empty the first time; empty means the placeholder SHOT)
 	set fAllPrefix to my addField(v, defPrefix, 18, y + 52, 145)
 	fAllPrefix's setPlaceholderString:"SHOT"
-	fAllPrefix's setFrame:{{18, y + 52}, {145, 22}}
+	fAllPrefix's setFrame:{{18, y + 55}, {137, 18}}
 	fAllPrefix's setTag:301
 	fAllPrefix's setToolTip:"Global shot folder prefix, unless overwritten"
 	-- a pasted list of folder names for the selected row
 	set btnPaste to current application's NSButton's buttonWithTitle:"Paste list…" target:me action:"pasteList:"
-	btnPaste's setFrame:{{12, y + 20}, {145, 32}}
+	my styleButton(btnPaste)
+	btnPaste's setFrame:{{18, y + 28}, {137, 20}}
 	btnPaste's setToolTip:"Paste folder names, one per line"
 	v's addSubview:btnPaste
 	-- radio buttons sharing a superview and an action work as one group
 	set rbAppend to current application's NSButton's radioButtonWithTitle:"Append" target:me action:"shotsToggled:"
-	rbAppend's setFrame:{{18, y + 8}, {70, 18}}
+	rbAppend's setFrame:{{18, y + 4}, {70, 18}}
 	rbAppend's setToolTip:"Pasted names go after the shot number: SHOT01_name"
 	set rbReplace to current application's NSButton's radioButtonWithTitle:"Replace" target:me action:"shotsToggled:"
-	rbReplace's setFrame:{{88, y + 8}, {75, 18}}
+	rbReplace's setFrame:{{88, y + 4}, {75, 18}}
 	rbReplace's setToolTip:"Pasted names are the shot folders: no prefix, no number"
 	repeat with rb in {rbAppend, rbReplace}
-		((contents of rb)'s setControlSize:1)
+		my styleCheck(contents of rb, true)
 		((contents of rb)'s setFont:(current application's NSFont's systemFontOfSize:11))
 		(v's addSubview:(contents of rb))
 	end repeat
@@ -538,9 +565,11 @@ on buildWindow()
 	else
 		rbReplace's setState:1
 	end if
+	set tblBottom to y
 	set sv to current application's NSScrollView's alloc()'s initWithFrame:{{165, y}, {455, tblBase}}
 	sv's setHasVerticalScroller:true
-	sv's setBorderType:2
+	sv's setBorderType:0
+	sv's setBackgroundColor:(my gray(35))
 	set tbl to current application's NSTableView's alloc()'s initWithFrame:{{0, 0}, {455, tblBase}}
 	repeat with c in {{"level1", "Level 1", 100, false}, {"level2", "Level 2", 130, false}, {"name", "Shot folder prefix", 165, true}, {"count", "Shots", 60, true}, {"list", "List", 75, false}}
 		set {cid, ctitle, cw, ced} to contents of c
@@ -567,7 +596,10 @@ on buildWindow()
 	chk's setButtonType:3 -- checkbox
 	chk's setTitle:""
 	chk's setImagePosition:1 -- image only, centred
-	chk's setControlSize:1
+	chk's setImage:(my checkImage(false, false))
+	chk's setAlternateImage:(my checkImage(true, false))
+	chk's setHighlightsBy:1
+	chk's setShowsStateBy:1
 	col's setDataCell:chk
 	col's setHeaderToolTip:"Add the Shot subfolders to this row"
 	tbl's addTableColumn:col
@@ -584,7 +616,12 @@ on buildWindow()
 	set rowSort to my readPref("tablesort", "level1")
 	tbl's setAllowsMultipleSelection:true -- ⌘A or ⌘/⇧-click: paste one list into several rows
 	tbl's setColumnAutoresizingStyle:0 -- sizeColumns fits them to their content
-	tbl's setUsesAlternatingRowBackgroundColors:true
+	-- the selected rows are drawn light grey (willDisplayCell), like Capture One's lists
+	tbl's setUsesAlternatingRowBackgroundColors:false
+	tbl's setBackgroundColor:(my gray(35))
+	tbl's setSelectionHighlightStyle:-1
+	tbl's setIntercellSpacing:{0, 0}
+	tbl's setRowHeight:20
 	tbl's setDataSource:me
 	tbl's setDelegate:me
 	tbl's setTarget:me
@@ -597,49 +634,59 @@ on buildWindow()
 	set tblUser to my prefInt("tableextra", 0)
 
 	set y to my nextRow(16)
-	set hint to my addLabelAt(v, "Click a cell to edit, or select one or more rows to add a pasted list.", 165, y - 3, 455)
+	set hint to my addLabelAt(v, "Click a cell to edit, or select one or more rows to add a pasted list.", 165, y, 455)
 	hint's setFont:(current application's NSFont's systemFontOfSize:10)
-	hint's setTextColor:(current application's NSColor's secondaryLabelColor())
+	hint's setTextColor:(my gray(160))
 
-	set y to my nextRow(26)
-	my addLabel(v, "Shot subfolders:", y)
+	set y to my nextRow(20)
+	my addLabel(v, "Shot subfolders", y)
 	set fShotSubs to my addField(v, my readPref("shotsubs", ""), 165, y, 330)
 	fShotSubs's setPlaceholderString:"e.g. main, plates (empty = none)"
 	fShotSubs's setToolTip:"Unnumbered folders inside every shot folder"
 	set btnShotSubs to current application's NSButton's buttonWithTitle:"Paste list…" target:me action:"pasteShotSubs:"
-	btnShotSubs's setFrame:{{500, y - 4}, {126, 32}}
+	my styleButton(btnShotSubs)
+	btnShotSubs's setFrame:{{505, y}, {115, 20}}
 	btnShotSubs's setToolTip:"Paste folder names, one per line"
 	v's addSubview:btnShotSubs
 
-	set y to my nextRow(26)
-	my addLabel(v, "Shot folder count:", y)
+	-- when the table grows, what is beside it stays at the top and what is below it at the bottom
+	repeat with sub in (v's subviews() as list)
+		set {{sx, sy}, {sw, sh}} to (contents of sub)'s frame()
+		if sy ≥ tblBottom then ((contents of sub)'s setAutoresizingMask:8)
+	end repeat
+	sv's setAutoresizingMask:16
+
+	set v to my addSection("Naming", secTop, item 5 of bodyHs)
+	set secTop to secTop - headH - (item 5 of bodyHs) - 2
+	set y to my nextRow(20)
+	my addLabel(v, "Shot folder count", y)
 	set pNumbering to my addPopup(v, 165, y, 235)
 	pNumbering's setToolTip:"Restart: each folder starts at 01." & linefeed & "Per prefix: rows with the same prefix keep counting." & linefeed & "Across all: one count through every folder."
 
-	set y to my nextRow(26)
-	my addLabel(v, "Folder naming:", y)
+	set y to my nextRow(20)
+	my addLabel(v, "Folder naming", y)
 	set pFolderMode to my addPopup(v, 165, y, 235)
 	pFolderMode's setToolTip:"Simple: no folder name repeats the folders above it." & linefeed & "Balanced: only the folder captured into carries all the folders above it." & linefeed & "Dense: every folder carries the folders above it." & linefeed & "File names always get the job and the level 1 and level 2 folders (simple: the ones every capture folder shares)."
-	set digitsLbl1 to my addLabelAt(v, "digits:", 412, y, 45)
+	set digitsLbl1 to my addLabelAt(v, "digits", 412, y, 45)
 	set pDigits to my addPopup(v, 457, y, 50)
 	pDigits's addItemsWithTitles:{"1", "2", "3"}
 	pDigits's selectItemAtIndex:((my clampInt(my prefInt("digits", 2), 1, 3)) - 1)
 	pDigits's setToolTip:"Digits of the shot number"
 
-	set y to my nextRow(24)
-	my addLabel(v, "Shot folder prefix:", y)
+	set y to my nextRow(20)
+	my addLabel(v, "Shot folder prefix", y)
 	set cbFolderJob to my addCheck(v, "Client + job", 165, y, 120, wantFolderJob)
 	cbFolderJob's setToolTip:"Client and job name in front of every folder name that carries the folders above it"
 	set cbFolderDate to my addCheck(v, "Date", 290, y, 80, wantFolderDate)
 	cbFolderDate's setToolTip:"Date in front of every folder name that carries the folders above it, always with the client + job." & linefeed & "File names then always start with the date too."
 
-	set y to my nextRow(26)
-	my addLabel(v, "File names:", y)
+	set y to my nextRow(20)
+	my addLabel(v, "File names", y)
 	set pFileMode to my addPopup(v, 165, y, 235)
 	pFileMode's addItemsWithTitles:{"Simple: prefix + counter", "Job, levels, shot + counter", "Date, job, levels, shot + counter"}
 	pFileMode's selectItemAtIndex:(wantFileMode - 1)
 	pFileMode's setToolTip:"Simple: file prefix + counter (ACME_job_0001)." & linefeed & "Job, levels, shot + counter: the job, the level folders and the shot folder in every file name." & linefeed & "Date, job, levels, shot + counter: the same, starting with the date (always, when the folder names have the date)." & linefeed & "Level folders only show up in file names through the folder names: pick Balanced or Dense folder naming to get them all."
-	set digitsLbl2 to my addLabelAt(v, "digits:", 412, y, 45)
+	set digitsLbl2 to my addLabelAt(v, "digits", 412, y, 45)
 	set pCounter to my addPopup(v, 457, y, 50)
 	set fFilePrefix to my addField(v, wantFilePrefix, 522, y, 98)
 	fFilePrefix's setTag:302
@@ -649,60 +696,44 @@ on buildWindow()
 	pCounter's setToolTip:"Digits of the file counter"
 
 	-- the end result: what the files will be called
-	set v to cv
-	set cursorTop to cursorTop + 14 -- breathing room below the popups
-	-- the capture folder name, then the file name, each with a small caption
-	set y to my nextRow(14)
-	set cap to my addLabelAt(v, "Capture folder name:", 20, y - 3, 600)
-	cap's setFont:(current application's NSFont's systemFontOfSize:11)
-	cap's setTextColor:(current application's NSColor's secondaryLabelColor())
-	cap's setAlignment:(current application's NSTextAlignmentCenter)
-	cap's setAutoresizingMask:2
-	set y to my nextRow(26)
+	set v to my addSection("Sample", secTop, item 6 of bodyHs)
+	set y to my nextRow(22)
+	my addLabel(v, "Capture folder name", y + 1)
 	set fShotName to current application's NSTextField's labelWithString:""
-	fShotName's setFrame:{{20, y}, {600, 26}}
-	fShotName's setAutoresizingMask:2
-	fShotName's setAlignment:(current application's NSTextAlignmentCenter)
-	fShotName's setFont:(current application's NSFont's monospacedSystemFontOfSize:15 weight:0.4)
-	fShotName's setTextColor:(current application's NSColor's controlAccentColor())
-	fShotName's setLineBreakMode:5
-	my addPreviewClick(fShotName)
-	v's addSubview:fShotName
-	set y to my nextRow(14)
-	set cap to my addLabelAt(v, "File name:", 20, y - 3, 600)
-	cap's setFont:(current application's NSFont's systemFontOfSize:11)
-	cap's setTextColor:(current application's NSColor's secondaryLabelColor())
-	cap's setAlignment:(current application's NSTextAlignmentCenter)
-	cap's setAutoresizingMask:2
-	set y to my nextRow(32)
+	fShotName's setFrame:{{165, y}, {455, 21}}
+	fShotName's setFont:(current application's NSFont's monospacedSystemFontOfSize:14 weight:0)
+	fShotName's setTextColor:(my gray(199))
+	set y to my nextRow(26)
+	my addLabel(v, "File name", y + 3)
 	set fFileName to current application's NSTextField's labelWithString:""
-	fFileName's setFrame:{{20, y}, {600, 30}}
-	fFileName's setAutoresizingMask:2 -- wider with the window
-	fFileName's setAlignment:(current application's NSTextAlignmentCenter)
+	fFileName's setFrame:{{165, y}, {455, 24}}
 	fFileName's setFont:(current application's NSFont's monospacedSystemFontOfSize:17 weight:0.4)
-	fFileName's setTextColor:(current application's NSColor's controlAccentColor())
-	fFileName's setLineBreakMode:5
-	my addPreviewClick(fFileName)
-	v's addSubview:fFileName
+	fFileName's setTextColor:(my orange())
+	repeat with f in {fShotName, fFileName}
+		((contents of f)'s setAutoresizingMask:2) -- wider with the window
+		((contents of f)'s setLineBreakMode:5)
+		my addPreviewClick(contents of f)
+		(v's addSubview:(contents of f))
+	end repeat
 
 	-- the whole folder tree opens in its own window
-	set y to my nextRow(24)
+	set y to my nextRow(20)
 	set b to current application's NSButton's buttonWithTitle:"Preview file tree…" target:me action:"showPreview:"
-	b's sizeToFit()
-	set {{bfx, bfy}, {bw, bh}} to b's frame()
-	set bw to bw + 24
-	b's setFrame:{{(640 - bw) div 2, y - 4}, {bw, 32}}
-	b's setAutoresizingMask:5 -- stays centred
+	my styleButton(b)
+	b's setFrame:{{165, y}, {140, 20}}
 	b's setKeyEquivalent:"p"
 	b's setKeyEquivalentModifierMask:(current application's NSEventModifierFlagCommand)
 	b's setToolTip:"⌘P"
 	v's addSubview:b
 	my buildPreviewPanel()
 
+	-- the bottom bar: always in view, whichever sections are folded
+	set v to my colorBox({{0, 0}, {640, footH}}, my gray(45), 0)
+	v's setAutoresizingMask:2
+	formView's addSubview:v
 	-- problems (red) and notes (orange); empty when all is well
-	set y to my nextRow(30)
 	set fStatus to current application's NSTextField's wrappingLabelWithString:""
-	fStatus's setFrame:{{20, y}, {600, 30}}
+	fStatus's setFrame:{{20, 48}, {600, 30}}
 	fStatus's setAutoresizingMask:2
 	fStatus's setFont:(current application's NSFont's systemFontOfSize:11)
 	fStatus's setAlignment:(current application's NSTextAlignmentCenter)
@@ -710,21 +741,19 @@ on buildWindow()
 	fStatus's cell()'s setTruncatesLastVisibleLine:true
 	v's addSubview:fStatus
 
-	-- the window was sized for the old preview: take out the space left above the buttons
-	my shrinkAboveButtons(y - 55)
-
-	set cancelBtn to my addButton(v, "Cancel", 395, 100, 0)
+	set cancelBtn to my addButton(v, "Cancel", 400, 84, 0)
 	cancelBtn's setKeyEquivalent:(character id 27)
 	cancelBtn's setToolTip:"Esc"
-	set createBtn to my addButton(v, "Create Session", 495, 130, 1)
+	set createBtn to my addButton(v, "Create Session", 490, 130, 1)
 	createBtn's setKeyEquivalent:return
 	createBtn's setToolTip:"Return"
 	cancelBtn's setAutoresizingMask:1 -- buttons stay at the right edge
-	set presetPopup to current application's NSPopUpButton's alloc()'s initWithFrame:{{17, 16}, {176, 26}} pullsDown:true
+	createBtn's setAutoresizingMask:1
+	set presetPopup to current application's NSPopUpButton's alloc()'s initWithFrame:{{18, 16}, {176, 20}} pullsDown:true
+	my stylePopup(presetPopup)
 	presetPopup's setToolTip:"Save every setting in the window under a name, or load one"
 	v's addSubview:presetPopup
 	my buildPresetMenu()
-	createBtn's setAutoresizingMask:1
 
 	set stretchy to {fClient, fJob, fLocation, level1Scroll, tblScroll, hint, fShotSubs, fFilePrefix}
 	if askPhotographer then set end of stretchy to fPhotog
@@ -737,8 +766,15 @@ on buildWindow()
 
 	my syncRows()
 	my refresh()
+	my growOnly(3)
 	my lockHeight()
 	my fitTable()
+	-- the sections folded last time
+	repeat with i in my splitSaved(my readPref("folded", ""))
+		try
+			my setFolded((contents of i) as integer, true)
+		end try
+	end repeat
 	w's |center|()
 	nsApp's activateIgnoringOtherApps:true
 	w's makeKeyAndOrderFront:me
@@ -762,6 +798,8 @@ on buildPreviewPanel()
 	p's setHidesOnDeactivate:false
 	p's setLevel:3 -- floating, like the main window
 	p's setContentMinSize:{400, 200}
+	my darkWindow(p)
+	p's setBackgroundColor:(my gray(25))
 	set psv to current application's NSScrollView's alloc()'s initWithFrame:{{0, 0}, {760, ph}}
 	psv's setAutoresizingMask:18
 	psv's setBorderType:0
@@ -770,7 +808,9 @@ on buildPreviewPanel()
 	set previewView to current application's NSTextView's alloc()'s initWithFrame:{{0, 0}, {760, ph}}
 	previewView's setAutoresizingMask:2
 	previewView's setEditable:false
-	previewView's setFont:(current application's NSFont's monospacedSystemFontOfSize:12 weight:0)
+	previewView's setFont:(current application's NSFont's systemFontOfSize:12)
+	previewView's setBackgroundColor:(my gray(45))
+	psv's setBackgroundColor:(my gray(45))
 	previewView's setTextContainerInset:{12, 12}
 	-- long folder names scroll sideways instead of wrapping
 	previewView's textContainer()'s setWidthTracksTextView:false
@@ -799,20 +839,6 @@ on showPreview:sender
 	previewPanel's makeKeyAndOrderFront:me
 end showPreview:
 
--- Lowers the window's top by gap: everything but the bottom buttons moves down with it
-on shrinkAboveButtons(gap)
-	if gap < 1 then return
-	set cv to win's contentView()
-	cv's setAutoresizesSubviews:false
-	set {{fx, fy}, {fw, fh}} to win's frame()
-	win's setFrame:{{fx, fy + gap}, {fw, fh - gap}} display:false
-	repeat with sv in (cv's subviews() as list)
-		set {{sx, sy}, {sw, sh}} to sv's frame()
-		if (sv's isEqual:formView) as boolean or sy > 50 then (sv's setFrameOrigin:{sx, sy - gap})
-	end repeat
-	cv's setAutoresizesSubviews:true
-end shrinkAboveButtons
-
 -- Every edit lands here; recomputes names, checks for problems, updates popups and preview.
 -- An error in it is shown in the preview (and blocks Create Session) instead of vanishing.
 on refresh()
@@ -824,7 +850,7 @@ on refresh()
 			previewView's setString:problem
 			previewView's setTextColor:(current application's NSColor's systemRedColor())
 			my setStatus(problem, current application's NSColor's systemRedColor())
-			createBtn's setEnabled:false
+			my setCreateEnabled(false)
 		end try
 	end try
 end refresh
@@ -1182,17 +1208,13 @@ on refreshBody()
 		set summ to my summaryText(rSession, basePath, rShotNames, rPhotog)
 		set warn to my sameNameWarning()
 		if warn is "" then
-			previewView's setString:summ
-			previewView's setTextColor:(current application's NSColor's labelColor())
+			my showTree(summ, 0)
 			my setStatus("", missing value)
 		else
 			my setStatus(warn, current application's NSColor's systemOrangeColor())
 			-- a note, not a problem: Create Session stays available
-			previewView's setString:(warn & return & return & summ)
-			previewView's setTextColor:(current application's NSColor's labelColor())
-			set summLen to ((current application's NSString's stringWithString:summ)'s |length|()) as integer
 			set warnLen to ((current application's NSString's stringWithString:warn)'s |length|()) as integer
-			previewView's setTextColor:(current application's NSColor's systemOrangeColor()) range:{0, warnLen}
+			my showTree(warn & return & return & summ, warnLen)
 		end if
 	else
 		my setPreviewWrap(true) -- problem messages wrap; the folder tree scrolls sideways
@@ -1200,7 +1222,7 @@ on refreshBody()
 		previewView's setTextColor:(current application's NSColor's systemRedColor())
 		my setStatus(problem, current application's NSColor's systemRedColor())
 	end if
-	createBtn's setEnabled:(problem is "")
+	my setCreateEnabled(problem is "")
 	if (tbl's editedRow()) as integer < 0 then
 		my sizeColumns() -- not while a cell is being typed in
 		my fitWidth() -- the level 1 folders may need a wider table (it refits the columns)
@@ -1492,7 +1514,7 @@ on rebuildLevelRows(focusTag)
 	set {{dx, dy}, {dw, oldDocH}} to level1Doc's frame()
 	set topOff to oldDocH - (|by| + bh)
 	if topOff < 0 then set topOff to 0
-	set areaH to (my visibleLevelRows()) * 30
+	set areaH to (my visibleLevelRows()) * lvlRowH
 	set {{sx, sy}, {sw, sh}} to level1Scroll's frame()
 	set delta to areaH - sh
 	if delta is not 0 then
@@ -1501,7 +1523,7 @@ on rebuildLevelRows(focusTag)
 		my lockHeight()
 	end if
 	set isOn to ((cbLevel1's state()) as integer is 1)
-	set docH to (my levelRows()) * 30
+	set docH to (my levelRows()) * lvlRowH
 	if docH < areaH then set docH to areaH
 	level1Doc's setSubviews:{}
 	my levelColumns()
@@ -1510,12 +1532,13 @@ on rebuildLevelRows(focusTag)
 	-- left column: level 1
 	set n to count of level1List
 	repeat with i from 1 to n
-		my addFolderRow(item i of level1List, 3, docH - 27 - (i - 1) * 30, 100 + i, i, n, isOn, "addLevel1:", "removeLevel1:", "e.g. Studio, Day 1")
+		my addFolderRow(item i of level1List, 3, docH - 21 - (i - 1) * lvlRowH, 100 + i, i, n, isOn, "addLevel1:", "removeLevel1:", "e.g. Studio, Day 1")
 	end repeat
 
 	-- right column: Level 2 checkbox, then level 2
 	set cbLevel2 to current application's NSButton's checkboxWithTitle:"Level 2 folders" target:me action:"level2Toggled:"
-	cbLevel2's setFrame:{{pdRightX - 1, docH - 26}, {200, 22}}
+	my styleCheck(cbLevel2, false)
+	cbLevel2's setFrame:{{pdRightX - 1, docH - 22}, {200, 20}}
 	if level2On then cbLevel2's setState:1
 	cbLevel2's setEnabled:isOn
 	cbLevel2's setToolTip:"A second folder level inside every level 1 folder, e.g. Studio/DAY1"
@@ -1523,8 +1546,8 @@ on rebuildLevelRows(focusTag)
 	if level2On then
 		set n to count of level2List
 		repeat with i from 1 to n
-			my addFolderRow(item i of level2List, pdRightX, docH - 27 - i * 30, 200 + i, i, n, isOn, "addLevel2:", "removeLevel2:", "e.g. DAY1, Look 1")
-			my addPrefixField(i, docH - 27 - i * 30, isOn)
+			my addFolderRow(item i of level2List, pdRightX, docH - 21 - i * lvlRowH, 200 + i, i, n, isOn, "addLevel2:", "removeLevel2:", "e.g. DAY1, Look 1")
+			my addPrefixField(i, docH - 21 - i * lvlRowH, isOn)
 		end repeat
 	end if
 
@@ -1603,9 +1626,10 @@ end layoutLevelDoc
 -- the Prefix field after level 2 field i, which it narrows to make room
 on addPrefixField(i, ry, isOn)
 	my padPrefixes()
-	(level1Doc's viewWithTag:(200 + i))'s setFrameSize:{pdFieldW - pfxW - 5, 24}
+	(level1Doc's viewWithTag:(200 + i))'s setFrameSize:{pdFieldW - pfxW - 5, 18}
 	set f to current application's NSTextField's textFieldWithString:(item i of level2Prefixes)
-	f's setFrame:{{pdRightX + pdFieldW - pfxW, ry}, {pfxW, 24}}
+	my styleField(f)
+	f's setFrame:{{pdRightX + pdFieldW - pfxW, ry}, {pfxW, 18}}
 	f's setTag:(400 + i)
 	f's setDelegate:me
 	f's setPlaceholderString:"Prefix"
@@ -1617,23 +1641,24 @@ end addPrefixField
 -- one field with + and − (− only when there is more than one row)
 on addFolderRow(t, x, ry, fieldTag, i, n, isOn, addAction, removeAction, hint)
 	set f to current application's NSTextField's textFieldWithString:t
-	f's setFrame:{{x, ry}, {pdFieldW, 24}}
+	my styleField(f)
+	f's setFrame:{{x, ry}, {pdFieldW, 18}}
 	f's setTag:fieldTag
 	f's setDelegate:me
 	-- (no placeholder text in level folder and level 2 fields)
 	f's setEnabled:isOn
 	level1Doc's addSubview:f
 	set b to current application's NSButton's buttonWithImage:(current application's NSImage's imageNamed:"NSAddTemplate") target:me action:addAction
-	b's setBezelStyle:10
-	b's setFrame:{{x + pdFieldW + 5, ry}, {24, 24}}
+	my styleButton(b)
+	b's setFrame:{{x + pdFieldW + 5, ry}, {24, 18}}
 	b's setTag:i
 	b's setEnabled:isOn
 	b's setToolTip:"Add a folder below"
 	level1Doc's addSubview:b
 	if n > 1 then
 		set b to current application's NSButton's buttonWithImage:(current application's NSImage's imageNamed:"NSRemoveTemplate") target:me action:removeAction
-		b's setBezelStyle:10
-		b's setFrame:{{x + pdFieldW + 32, ry}, {24, 24}}
+		my styleButton(b)
+		b's setFrame:{{x + pdFieldW + 32, ry}, {24, 18}}
 		b's setTag:i
 		b's setEnabled:isOn
 		b's setToolTip:"Remove this folder"
@@ -2179,17 +2204,34 @@ on tableView:tv shouldEditTableColumn:col row:r
 	return my canEdit(col, (r as integer) + 1)
 end tableView:shouldEditTableColumn:row:
 
+-- the selected rows: dark text on light grey, like Capture One's lists
 on tableView:tv willDisplayCell:cell forTableColumn:col row:r
-	if (col's identifier()) as text is "subs" then return -- a checkbox, no text colour
-	if my canEdit(col, (r as integer) + 1) then
-		cell's setTextColor:(current application's NSColor's labelColor())
+	set isSel to (tbl's isRowSelected:r) as boolean
+	set isSubs to ((col's identifier()) as text is "subs") -- a checkbox, no text colour
+	if isSel then
+		cell's setBackgroundColor:(my gray(160))
 	else
-		cell's setTextColor:(current application's NSColor's tertiaryLabelColor())
+		cell's setBackgroundColor:(my gray(35))
+	end if
+	if isSubs then return
+	cell's setDrawsBackground:true
+	set canType to my canEdit(col, (r as integer) + 1)
+	if isSel then
+		if canType then
+			cell's setTextColor:(my gray(25))
+		else
+			cell's setTextColor:(my gray(70))
+		end if
+	else if canType then
+		cell's setTextColor:(my gray(199))
+	else
+		cell's setTextColor:(my gray(120))
 	end if
 end tableView:willDisplayCell:forTableColumn:row:
 
 on tableViewSelectionDidChange:aNotification
 	if btnPaste is missing value then return
+	tbl's setNeedsDisplay:true
 	set shotsOn to ((cbShots's state()) as integer is 1)
 	btnPaste's setEnabled:(shotsOn and (tbl's numberOfSelectedRows()) as integer > 0)
 end tableViewSelectionDidChange:
@@ -2378,6 +2420,8 @@ on runPastePanel(theTitle, noteText, initialText, removeTitle, removeEnabled)
 	pw's setTitle:theTitle
 	pw's setReleasedWhenClosed:false
 	pw's setLevel:8 -- above the main window
+	my darkWindow(pw)
+	pw's setBackgroundColor:(my gray(45))
 	set pastePanel to pw
 	set v to pw's contentView()
 	set l to current application's NSTextField's wrappingLabelWithString:noteText
@@ -2385,7 +2429,7 @@ on runPastePanel(theTitle, noteText, initialText, removeTitle, removeEnabled)
 	v's addSubview:l
 	set sv to current application's NSScrollView's alloc()'s initWithFrame:{{20, 60}, {400, 262}}
 	sv's setHasVerticalScroller:true
-	sv's setBorderType:2
+	sv's setBorderType:0
 	set tv to current application's NSTextView's alloc()'s initWithFrame:{{0, 0}, {385, 262}}
 	tv's setRichText:false
 	tv's setAllowsUndo:true
@@ -2395,22 +2439,28 @@ on runPastePanel(theTitle, noteText, initialText, removeTitle, removeEnabled)
 	tv's setAutomaticTextReplacementEnabled:false
 	tv's setAutomaticSpellingCorrectionEnabled:false
 	tv's setTextContainerInset:{4, 6}
+	tv's setBackgroundColor:(my gray(35))
+	tv's setTextColor:(my gray(199))
 	tv's setString:initialText
 	sv's setDocumentView:tv
 	v's addSubview:sv
 	set pasteView to tv
 	set b to current application's NSButton's buttonWithTitle:removeTitle target:me action:"pasteButton:"
-	b's setFrame:{{14, 13}, {120, 32}}
+	my styleButton(b)
+	b's setFrame:{{20, 18}, {110, 20}}
 	b's setTag:2
 	b's setEnabled:removeEnabled
 	v's addSubview:b
 	set b to current application's NSButton's buttonWithTitle:"Cancel" target:me action:"pasteButton:"
-	b's setFrame:{{220, 13}, {100, 32}}
+	my styleButton(b)
+	b's setFrame:{{230, 18}, {90, 20}}
 	b's setTag:0
 	b's setKeyEquivalent:(character id 27)
 	v's addSubview:b
 	set b to current application's NSButton's buttonWithTitle:"OK" target:me action:"pasteButton:"
-	b's setFrame:{{320, 13}, {106, 32}}
+	my styleButton(b)
+	my buttonColors(b, my orange(), my gray(25))
+	b's setFrame:{{326, 18}, {94, 20}}
 	b's setTag:1
 	-- ⌘Return: a plain Return adds a new line
 	b's setKeyEquivalent:return
@@ -2473,6 +2523,7 @@ on releaseWindow()
 	set {cbFolderJob, cbFolderDate, pFileMode, fFilePrefix} to {missing value, missing value, missing value, missing value}
 	set previewIdx to 1
 	set presetPopup to missing value
+	set {secViews, secBodies, secHeads, secFullH, secFolded} to {{}, {}, {}, {}, {}}
 end releaseWindow
 
 ---------- PRESETS ----------
@@ -2625,6 +2676,268 @@ on presetNames()
 	return ((my readPresets())'s allKeys()'s sortedArrayUsingSelector:"localizedStandardCompare:") as list
 end presetNames
 
+---------- LOOK ----------
+-- Capture One's look, measured in Capture One 16: grey values 25 behind the panels and in the
+-- title bar, 45 panels, 35 fields and lists, 65 buttons and menus, 160 selected rows, 199 text.
+on gray(n)
+	return current application's NSColor's colorWithSRGBRed:(n / 255) green:(n / 255) blue:(n / 255) alpha:1
+end gray
+
+on orange()
+	return current application's NSColor's colorWithSRGBRed:(240 / 255) green:(144 / 255) blue:(58 / 255) alpha:1
+end orange
+
+-- dark whatever the Mac's own appearance, with a title bar in the window's background colour
+on darkWindow(w)
+	w's setAppearance:(current application's NSAppearance's appearanceNamed:"NSAppearanceNameDarkAqua")
+	w's setTitlebarAppearsTransparent:true
+end darkWindow
+
+on uiFont()
+	return current application's NSFont's systemFontOfSize:12
+end uiFont
+
+-- a plain filled rectangle that can hold other views
+on colorBox(r, col, radius)
+	set bx to current application's NSBox's alloc()'s initWithFrame:r
+	bx's setBoxType:4 -- custom
+	bx's setTitlePosition:0
+	bx's setBorderWidth:0
+	bx's setCornerRadius:radius
+	bx's setFillColor:col
+	bx's setContentViewMargins:{0, 0}
+	return bx
+end colorBox
+
+on roundCorners(x, radius)
+	x's setWantsLayer:true
+	x's layer()'s setCornerRadius:radius
+	x's layer()'s setMasksToBounds:true
+end roundCorners
+
+on styleLabel(l)
+	l's setFont:(my uiFont())
+	l's setTextColor:(my gray(199))
+end styleLabel
+
+on styleField(f)
+	f's setFont:(my uiFont())
+	f's setBezeled:false
+	f's setBordered:false
+	f's setDrawsBackground:true
+	f's setBackgroundColor:(my gray(35))
+	f's setTextColor:(my gray(199))
+	f's cell()'s setUsesSingleLineMode:true
+	f's cell()'s setScrollable:true
+	my roundCorners(f, 3)
+end styleField
+
+on styleButton(b)
+	b's setFont:(my uiFont())
+	b's setBordered:false
+	my buttonColors(b, my gray(65), my gray(199))
+	my roundCorners(b, 4)
+end styleButton
+
+on buttonColors(b, back, front)
+	b's cell()'s setBackgroundColor:back
+	b's setContentTintColor:front
+end buttonColors
+
+on stylePopup(p)
+	my styleButton(p)
+end stylePopup
+
+-- Create Session is orange when it can be clicked
+on setCreateEnabled(isOn)
+	createBtn's setEnabled:isOn
+	if isOn then
+		my buttonColors(createBtn, my orange(), my gray(25))
+	else
+		my buttonColors(createBtn, my gray(65), my gray(120))
+	end if
+end setCreateEnabled
+
+on styleCheck(b, isRadio)
+	b's setFont:(my uiFont())
+	b's setImage:(my checkImage(false, isRadio))
+	b's setAlternateImage:(my checkImage(true, isRadio))
+	b's setContentTintColor:(my gray(199))
+end styleCheck
+
+-- a checkbox in the left column, its text ending where the labels end
+on rightAlign(b, y)
+	b's sizeToFit()
+	set {{bx, |by|}, {bw, bh}} to b's frame()
+	b's setFrame:{{155 - bw, y}, {bw, 20}}
+	b's setAutoresizingMask:8
+end rightAlign
+
+-- a dark square with a light tick, or a dark circle with a light dot
+on checkImage(isOn, isRadio)
+	set img to current application's NSImage's alloc()'s initWithSize:{18, 14}
+	img's lockFocus()
+	(my gray(28))'s |set|()
+	if isRadio then
+		(current application's NSBezierPath's bezierPathWithOvalInRect:{{0, 0}, {14, 14}})'s fill()
+	else
+		(current application's NSBezierPath's bezierPathWithRoundedRect:{{0, 0}, {14, 14}} xRadius:2 yRadius:2)'s fill()
+	end if
+	if isOn then
+		(my gray(210))'s |set|()
+		if isRadio then
+			(current application's NSBezierPath's bezierPathWithOvalInRect:{{4, 4}, {6, 6}})'s fill()
+		else
+			set p to current application's NSBezierPath's bezierPath()
+			p's moveToPoint:{3, 7}
+			p's lineToPoint:{6, 4}
+			p's lineToPoint:{11, 10.5}
+			p's setLineWidth:1.8
+			p's stroke()
+		end if
+	end if
+	img's unlockFocus()
+	return img
+end checkImage
+
+-- the arrow before a section's title: down when open, right when folded
+on chevronImage(isFolded)
+	set img to current application's NSImage's alloc()'s initWithSize:{18, 12}
+	img's lockFocus()
+	(my gray(199))'s |set|()
+	set p to current application's NSBezierPath's bezierPath()
+	if isFolded then
+		p's moveToPoint:{4, 10}
+		p's lineToPoint:{8, 6}
+		p's lineToPoint:{4, 2}
+	else
+		p's moveToPoint:{2, 8}
+		p's lineToPoint:{6, 4}
+		p's lineToPoint:{10, 8}
+	end if
+	p's setLineWidth:1.1
+	p's stroke()
+	img's unlockFocus()
+	return img
+end chevronImage
+
+on folderImage()
+	set img to current application's NSImage's alloc()'s initWithSize:{14, 11}
+	img's lockFocus()
+	(my gray(138))'s |set|()
+	(current application's NSBezierPath's bezierPathWithRoundedRect:{{0, 0}, {14, 9}} xRadius:1.5 yRadius:1.5)'s fill()
+	(current application's NSBezierPath's bezierPathWithRoundedRect:{{0, 5}, {6, 6}} xRadius:1.5 yRadius:1.5)'s fill()
+	img's unlockFocus()
+	return img
+end folderImage
+
+-- The folder tree in the Preview window, a folder icon before each name. The first
+-- noteLen characters are a note, in orange.
+on showTree(t, noteLen)
+	set lineH to 19
+	set ms to current application's NSMutableAttributedString's alloc()'s initWithString:t
+	set all to {0, (ms's |length|()) as integer}
+	set ps to current application's NSMutableParagraphStyle's alloc()'s init()
+	ps's setMinimumLineHeight:lineH
+	ms's addAttribute:(current application's NSFontAttributeName) value:(my uiFont()) range:all
+	ms's addAttribute:(current application's NSForegroundColorAttributeName) value:(my gray(199)) range:all
+	ms's addAttribute:(current application's NSParagraphStyleAttributeName) value:ps range:all
+	if noteLen > 0 then ms's addAttribute:(current application's NSForegroundColorAttributeName) value:(current application's NSColor's systemOrangeColor()) range:{0, noteLen}
+	-- the icons, from the last line up so the positions above stay right
+	set att to current application's NSTextAttachment's alloc()'s init()
+	att's setImage:(my folderImage())
+	att's setBounds:{{0, -1}, {14, 11}}
+	set icon to (current application's NSAttributedString's attributedStringWithAttachment:att)'s mutableCopy()
+	icon's appendAttributedString:(current application's NSAttributedString's alloc()'s initWithString:"  ")
+	set re to current application's NSRegularExpression's regularExpressionWithPattern:"(?m)^ *(?=[^\\r\\n]*/$)" options:0 |error|:(missing value)
+	set found to (re's matchesInString:t options:0 range:all) as list
+	set started to false
+	repeat with k from (count of found) to 1 by -1
+		set {location:loc, |length|:len} to (item k of found)'s range()
+		if loc < noteLen then exit repeat
+		-- "in /Users/…/" above the tree also ends in a slash
+		set ln to ((ms's |string|()'s substringWithRange:{loc + len, 3}) as text)
+		if not (len is 0 and ln is "in ") then (ms's insertAttributedString:icon atIndex:(loc + len))
+	end repeat
+	previewView's textStorage()'s setAttributedString:ms
+end showTree
+
+---------- SECTIONS ----------
+-- A section like one of Capture One's tools: a title bar that folds the section when clicked,
+-- and below it the body, bodyH high, which is returned. Rows are then placed in it with nextRow.
+on addSection(theTitle, topY, bodyH)
+	set h to headH + bodyH
+	set sec to my colorBox({{0, topY - h}, {640, h}}, my gray(45), 0)
+	formView's addSubview:sec
+	set hd to current application's NSButton's buttonWithTitle:theTitle target:me action:"sectionClicked:"
+	hd's setBordered:false
+	hd's setFont:(current application's NSFont's systemFontOfSize:14)
+	hd's setContentTintColor:(my gray(199))
+	hd's setImage:(my chevronImage(false))
+	hd's setImagePosition:2 -- left of the title
+	hd's setAlignment:(current application's NSTextAlignmentLeft)
+	hd's setFrame:{{8, bodyH}, {624, headH}}
+	hd's setAutoresizingMask:(2 + 8)
+	hd's setTag:((count of secViews) + 1)
+	hd's setToolTip:"Click to fold or unfold"
+	sec's addSubview:hd
+	set bd to current application's NSView's alloc()'s initWithFrame:{{0, 0}, {640, bodyH}}
+	bd's setAutoresizingMask:18
+	sec's addSubview:bd
+	set end of secViews to sec
+	set end of secBodies to bd
+	set end of secHeads to hd
+	set end of secFullH to h
+	set end of secFolded to false
+	set winH to bodyH
+	set cursorTop to 4
+	return bd
+end addSection
+
+on sectionClicked:sender
+	try
+		set n to (sender's tag()) as integer
+		my setFolded(n, not (item n of secFolded))
+		set t to {}
+		repeat with i from 1 to count of secFolded
+			if item i of secFolded then set end of t to i as text
+		end repeat
+		my writePref("folded", my joinedList(t))
+	on error errMsg
+		my setStatus(errMsg, current application's NSColor's systemRedColor())
+	end try
+end sectionClicked:
+
+-- Folds section n to its title bar, or opens it again; the window's top edge stays where it is
+on setFolded(n, isFolded)
+	if n < 1 or n > (count of secViews) then return
+	if item n of secFolded is isFolded then return
+	win's makeFirstResponder:(missing value) -- finish any typing in a field about to be hidden
+	set {sec, bd, hd} to {item n of secViews, item n of secBodies, item n of secHeads}
+	set {{sx, sy}, {sw, sh}} to sec's frame()
+	if isFolded then
+		set item n of secFullH to sh
+		set newH to headH
+	else
+		set newH to item n of secFullH
+	end if
+	set d to newH - sh
+	set {{fx, fy}, {fw, fh}} to win's frame()
+	-- the body keeps its own height while it's hidden, so everything in it is back in place later
+	sec's setAutoresizesSubviews:false
+	bd's setHidden:isFolded
+	my growOnly(n)
+	win's setFrame:{{fx, fy - d}, {fw, fh + d}} display:false
+	hd's setFrameOrigin:{8, newH - headH}
+	sec's setAutoresizesSubviews:true
+	my growOnly(3)
+	hd's setImage:(my chevronImage(isFolded))
+	set item n of secFolded to isFolded
+	win's setViewsNeedDisplay:true
+	my lockHeight()
+	if n is 4 and not isFolded then my fitTable() -- rows may have been added meanwhile
+end setFolded
+
 ---------- WINDOW HELPERS ----------
 -- osascript has no menu bar, so ⌘C/⌘V/⌘X/⌘A/⌘Z do nothing in text fields;
 -- an Edit menu (never shown for an accessory app) gives the keys somewhere to go
@@ -2647,31 +2960,36 @@ end installEditMenu
 -- y (from the bottom, as Cocoa wants) for the next row of height h, top to bottom
 on nextRow(h)
 	set y to winH - cursorTop - h
-	set cursorTop to cursorTop + h + 8
+	set cursorTop to cursorTop + h + 7
 	return y
 end nextRow
 
 on addLabel(v, t, y)
-	return my addLabelAt(v, t, 20, y, 140)
+	set l to my addLabelAt(v, t, 12, y, 143)
+	l's setAlignment:(current application's NSTextAlignmentRight)
+	return l
 end addLabel
 
 on addLabelAt(v, t, x, y, wd)
 	set l to current application's NSTextField's labelWithString:t
-	l's setFrame:{{x, y + 3}, {wd, 20}}
+	my styleLabel(l)
+	l's setFrame:{{x, y + 2}, {wd, 16}}
 	v's addSubview:l
 	return l
 end addLabelAt
 
 on addField(v, t, x, y, wd)
 	set f to current application's NSTextField's textFieldWithString:t
-	f's setFrame:{{x, y}, {wd, 24}}
+	my styleField(f)
+	f's setFrame:{{x, y + 1}, {wd, 18}}
 	f's setDelegate:me
 	v's addSubview:f
 	return f
 end addField
 
 on addPopup(v, x, y, wd)
-	set p to current application's NSPopUpButton's alloc()'s initWithFrame:{{x - 3, y - 1}, {wd + 6, 26}} pullsDown:false
+	set p to current application's NSPopUpButton's alloc()'s initWithFrame:{{x, y}, {wd, 20}} pullsDown:false
+	my stylePopup(p)
 	p's setTarget:me
 	p's setAction:"popupChanged:"
 	v's addSubview:p
@@ -2680,7 +2998,8 @@ end addPopup
 
 on addCheck(v, t, x, y, wd, isOn)
 	set b to current application's NSButton's checkboxWithTitle:t target:me action:"namingToggled:"
-	b's setFrame:{{x, y + 1}, {wd, 22}}
+	my styleCheck(b, false)
+	b's setFrame:{{x, y}, {wd, 20}}
 	if isOn then b's setState:1
 	v's addSubview:b
 	return b
@@ -2688,7 +3007,8 @@ end addCheck
 
 on addButton(v, t, x, wd, tg)
 	set b to current application's NSButton's buttonWithTitle:t target:me action:"buttonClicked:"
-	b's setFrame:{{x, 13}, {wd, 32}}
+	my styleButton(b)
+	b's setFrame:{{x, 15}, {wd, 22}}
 	b's setTag:tg
 	v's addSubview:b
 	return b
@@ -3397,7 +3717,7 @@ end showPreviewName
 -- shots table don't fit, and narrows it back to the width the user chose (640 at least) when they do
 on fitWidth()
 	set sz to fFileName's attributedStringValue()'s |size|()
-	set needW to ((width of sz) as integer) + 60
+	set needW to ((width of sz) as integer) + 195 -- the labels to its left and the margin
 	if needW < userW then set needW to userW
 	if needW < tblNeedW then set needW to tblNeedW -- the level 1 folders fit in the table
 	if needW < 640 then set needW to 640
@@ -3416,33 +3736,35 @@ on lockHeight()
 	set {{cx, cy}, {cw, ch}} to win's contentView()'s frame()
 	set keep to tblFit -- the window can't be dragged short enough to hide a row
 	if keep > tblExtra then set keep to tblExtra
+	if (count of secFolded) > 3 and item 4 of secFolded then
+		-- the table is folded away: nothing to grow, so the height is fixed
+		win's setContentMinSize:{640, ch}
+		win's setContentMaxSize:{100000, ch}
+		return
+	end if
 	win's setContentMinSize:{640, ch - tblExtra + keep}
 	win's setContentMaxSize:{100000, 100000}
 end lockHeight
 
--- Which part of the form takes a change of window height: the shots table while the user
--- drags (true), the level folder area when rows are added or removed (false).
--- Everything above the growing part stays pinned to the top, everything below to the bottom.
+-- Which section takes a change of window height: the shots table's while the user
+-- drags (true), the level folders' when rows are added or removed (false)
 on tableGrows(flag)
 	if flag then
-		set {{gx, gy}, {gw, gh}} to tblScroll's frame()
-		set grower to tblScroll
+		my growOnly(4)
 	else
-		set {{gx, gy}, {gw, gh}} to level1Scroll's frame()
-		set grower to level1Scroll
+		my growOnly(3)
 	end if
-	repeat with sub in (formView's subviews() as list)
-		set {{sx, sy}, {sw, sh}} to (contents of sub)'s frame()
-		set h to ((contents of sub)'s autoresizingMask() as integer) mod 8 -- keep the horizontal part
-		if ((contents of sub)'s isEqual:grower) as boolean then
-			((contents of sub)'s setAutoresizingMask:(h + 16))
-		else if (flag and sy + sh > gy + 1) or (not flag and sy ≥ gy) then
-			((contents of sub)'s setAutoresizingMask:(h + 8)) -- beside or above it: stays at the top
-		else
-			((contents of sub)'s setAutoresizingMask:h)
-		end if
-	end repeat
 end tableGrows
+
+-- Section n stretches with the window; those above it stay pinned to the top, those below to the bottom
+on growOnly(n)
+	repeat with i from 1 to count of secViews
+		set m to 2
+		if i < n then set m to 2 + 8
+		if i is n then set m to 2 + 16
+		((item i of secViews)'s setAutoresizingMask:m)
+	end repeat
+end growOnly
 
 -- the horizontal part of a form view's autoresizing: 1 moves with the right edge, 2 stretches
 on setHMask(x, h)
@@ -3454,6 +3776,7 @@ end setHMask
 -- it to when that is taller; as far as the screen allows
 on fitTable()
 	if tblScroll is missing value or win is missing value then return
+	if (count of secFolded) > 3 and item 4 of secFolded then return -- fitted when it unfolds
 	set n to count of rowNames
 	set rowsH to n * (((tbl's rowHeight()) as real) + ((tbl's intercellSpacing())'s height as real))
 	tblScroll's tile() -- lays out header and clip view now (before the window is shown they aren't yet)
@@ -3535,7 +3858,7 @@ on windowDidEndLiveResize:aNotification
 	set dragStart to missing value
 	my tableGrows(false)
 	set {{tx, ty}, {tw, tblH}} to tblScroll's frame()
-	set tblExtra to (tblH - tblBase) as integer
+	if not (item 4 of secFolded) then set tblExtra to (tblH - tblBase) as integer
 	if tblExtra < 0 then set tblExtra to 0
 	set {{cx, cy}, {cw, ch}} to win's contentView()'s frame()
 	if ch is not dragStartH then
