@@ -2,6 +2,12 @@
 
 All notable changes to CO SuperSession are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- New look, matched to Capture One: the same dark greys, flat fields, buttons and menus, light grey selected rows and an orange Create Session button. The window is dark whatever the Mac's own appearance
+- The window is divided into sections (Session, Session Folders, Capture Folders, Shot Folders, Naming, Sample). Click a section's title to fold it away; folded sections are remembered
+- The file tree preview shows a folder icon before each folder
+
 ## v0.4.1 – 2026-12-20
 
 - Level 2 folders: a new Prefix field beside each one sets the shot folder prefix of that level 2 folder in every level 1 folder (L beside LOOKBOOK gives every LOOKBOOK row L). A prefix typed in the table still wins; empty uses Shot folder prefix (all rows). The prefixes are remembered and saved in presets
