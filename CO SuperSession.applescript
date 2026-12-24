@@ -571,7 +571,7 @@ on buildWindow()
 	sv's setBorderType:0
 	sv's setBackgroundColor:(my gray(35))
 	set tbl to current application's NSTableView's alloc()'s initWithFrame:{{0, 0}, {455, tblBase}}
-	repeat with c in {{"level1", "Level 1", 100, false}, {"level2", "Level 2", 130, false}, {"name", "Shot folder prefix", 165, true}, {"count", "Shots", 60, true}, {"list", "List", 75, false}}
+	repeat with c in {{"level1", "Level 1", 100, false}, {"level2", "Level 1", 130, false}, {"name", "Shot folder prefix", 165, true}, {"count", "Shots", 60, true}, {"list", "List", 75, false}}
 		set {cid, ctitle, cw, ced} to contents of c
 		set col to (current application's NSTableColumn's alloc()'s initWithIdentifier:cid)
 		(col's headerCell()'s setStringValue:ctitle)
@@ -580,7 +580,8 @@ on buildWindow()
 		(col's dataCell()'s setLineBreakMode:4) -- … at the end when it doesn't fit
 		(tbl's addTableColumn:col)
 	end repeat
-	-- level 1 folders: only shown with two levels (rows are then per level 2)
+	-- level 1 folders: only shown with two levels (rows are then per level 2); syncTop then
+	-- calls the second column Level 2
 	set col to tbl's tableColumnWithIdentifier:"level1"
 	col's setHidden:true
 	col's setHeaderToolTip:"The level 1 folder this row is in. Click to sort"
@@ -1320,6 +1321,7 @@ end setSeparators
 
 on sepChanged:sender
 	my setSeparators((sender's tag()) as integer)
+	my pickRadio(sender, rbSep)
 	if sepStyle is 1 then
 		-- ISO 8601 also means an ISO date format; the date entered is kept, converted to
 		-- YYYY-MM-DD (today if it can't be read)
@@ -1526,6 +1528,9 @@ on rebuildLevelRows(focusTag)
 	set docH to (my levelRows()) * lvlRowH
 	if docH < areaH then set docH to areaH
 	level1Doc's setSubviews:{}
+	-- the height first: it decides whether there is a scroller, which narrows the columns
+	level1Doc's setFrameSize:{dw, docH}
+	level1Scroll's tile()
 	my levelColumns()
 	level1Doc's setFrameSize:{(level1Scroll's contentSize()'s width) as integer, docH}
 
@@ -1728,7 +1733,19 @@ on prelightToggled:sender
 	my refresh()
 end prelightToggled:
 
+-- turns radio button b on and the others of its group off, rather than trusting AppKit to do it
+on pickRadio(b, grp)
+	repeat with x in grp
+		if ((contents of x)'s isEqual:b) as boolean then
+			((contents of x)'s setState:1)
+		else
+			((contents of x)'s setState:0)
+		end if
+	end repeat
+end pickRadio
+
 on shotsToggled:sender
+	if not ((sender's isEqual:cbShots) as boolean) then my pickRadio(sender, {rbAppend, rbReplace})
 	my refresh()
 end shotsToggled:
 
@@ -2738,6 +2755,7 @@ on boxField(v, f, r)
 	my styleField(f)
 	set {{x, y}, {wd, h}} to r
 	set bx to my colorBox(r, my gray(35), 3)
+	bx's setAutoresizingMask:12 -- stays at the top left when its section grows
 	v's addSubview:bx
 	f's setFrame:{{0, 1}, {wd, h - 2}}
 	f's setAutoresizingMask:2
@@ -2955,13 +2973,14 @@ on setFolded(n, isFolded)
 	end if
 	set d to newH - sh
 	set {{fx, fy}, {fw, fh}} to win's frame()
-	-- the body keeps its own height while it's hidden, so everything in it is back in place later
-	sec's setAutoresizesSubviews:false
+	-- the body keeps its own height while it's hidden, so everything in it is back in place later;
+	-- only its width follows the window
+	bd's setAutoresizingMask:2
 	bd's setHidden:isFolded
 	my growOnly(n)
 	win's setFrame:{{fx, fy - d}, {fw, fh + d}} display:false
 	hd's setFrameOrigin:{8, newH - headH}
-	sec's setAutoresizesSubviews:true
+	if not isFolded then bd's setAutoresizingMask:18
 	my growOnly(3)
 	hd's setImage:(my chevronImage(isFolded))
 	set item n of secFolded to isFolded
