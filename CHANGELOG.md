@@ -2,7 +2,7 @@
 
 All notable changes to CO SuperSession are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## v0.5.0 – 2026-12-24
 
 - New look, matched to Capture One: the same dark greys, flat fields, buttons and menus, light grey selected rows and an orange Create Session button. The window is dark whatever the Mac's own appearance
 - The window is divided into sections (Session, Session Folders, Capture Folders, Shot Folders, Naming, Sample). Click a section's title to fold it away; folded sections are remembered
